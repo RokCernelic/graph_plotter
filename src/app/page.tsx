@@ -356,7 +356,8 @@ export default function Home() {
 
         {/* Main graph area */}
         <main style={{ flex: 1, overflow: 'auto', padding: 32, display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
-          <GraphPreview config={config} onUpdateConfig={handleUpdateConfig} activeSeries={activeSeries} onAddPoints={handleAddPoints} onMovePoint={handleMovePoint} onDeletePoint={handleDeletePoint} />
+          {/* client-only: crop uses measured text widths, which the server cannot reproduce */}
+          {restored && <GraphPreview config={config} onUpdateConfig={handleUpdateConfig} activeSeries={activeSeries} onAddPoints={handleAddPoints} onMovePoint={handleMovePoint} onDeletePoint={handleDeletePoint} />}
         </main>
       </div>
     </div>
