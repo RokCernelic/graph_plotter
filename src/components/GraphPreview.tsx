@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState, useRef, useCallback, useEffect } from 'react';
 import { GraphConfig, TextNote } from '@/types';
-import { generateGraphSVG, getDefaultLabelPositions, getLabelPositions, getContentBounds, AXIS_LABEL_FS } from '@/utils/svgGenerator';
+import { generateGraphSVG, getDefaultLabelPositions, getLabelPositions, getContentBounds, svgToPng, AXIS_LABEL_FS } from '@/utils/svgGenerator';
 import { CM_TO_PX, getGraphDimensions, getScaleInfo, generateTicks } from '@/utils/graphCalculations';
 
 interface GraphPreviewProps {
@@ -274,6 +274,18 @@ export default function GraphPreview({ config, onUpdateConfig, activeSeries, onA
   const [drawLine, setDrawLine] = useState<{ x1: number; y1: number; x2: number; y2: number; helper: boolean } | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const [textMode, setTextMode] = useState(false);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+  const copyImage = async () => {
+    try {
+      // the promise goes straight into ClipboardItem so Safari still treats this as a user click
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': svgToPng(printSvg, 3) })]);
+      setCopyState('copied');
+    } catch {
+      setCopyState('failed');
+    }
+    setTimeout(() => setCopyState('idle'), 2500);
+  };
   const [newTextId, setNewTextId] = useState<string | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
 
@@ -471,6 +483,14 @@ export default function GraphPreview({ config, onUpdateConfig, activeSeries, onA
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <button
+            className="btn btn-primary"
+            style={{ padding: '3px 8px', fontSize: 11, marginRight: 6, whiteSpace: 'nowrap' }}
+            onClick={copyImage}
+            title="Kopiraj graf kot sliko v odložišče"
+          >
+            {copyState === 'copied' ? 'Kopirano ✓' : copyState === 'failed' ? 'Ni uspelo' : 'Kopiraj graf'}
+          </button>
           <button
             className="btn btn-secondary"
             style={{ padding: '3px 8px', fontSize: 11, marginRight: 6, ...(textMode ? { background: 'var(--forest)', color: 'white' } : {}) }}

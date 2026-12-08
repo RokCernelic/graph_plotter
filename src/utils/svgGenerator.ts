@@ -447,7 +447,11 @@ export function generateGraphSVG(config: GraphConfig, forExport = false, skipLab
   return lines.join('\n');
 }
 
-export async function svgToPng(svgString: string): Promise<Blob> {
+export async function svgToPng(svgString: string, scale = 1): Promise<Blob> {
+  // the preview's 100% sizing would override the export width/height
+  const sized = svgString
+    .replace('width:100%;height:100%;', '')
+    .replace(/<svg width="([\d.]+)" height="([\d.]+)"/, (_, w, h) => `<svg width="${w * scale}" height="${h * scale}"`);
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
@@ -462,7 +466,7 @@ export async function svgToPng(svgString: string): Promise<Blob> {
       canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('toBlob failed')), 'image/png');
     };
     img.onerror = () => reject(new Error('SVG image load failed'));
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sized);
   });
 }
 
