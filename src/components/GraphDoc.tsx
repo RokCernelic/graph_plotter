@@ -7,10 +7,12 @@ import Controls from '@/components/Controls';
 import GraphPreview from '@/components/GraphPreview';
 import AiGraph from '@/components/AiGraph';
 import { Ribbon, RibbonGroup, RibbonButton, Icons } from '@/components/Ribbon';
-import { generateGraphSVG, svgToPng, downloadPng } from '@/utils/svgGenerator';
+import { composeSvg, svgToPng, downloadPng } from '@/utils/svgGenerator';
 import { getSavedGraphs, saveGraph, deleteGraph, getGraphNames } from '@/utils/storage';
 import { optimizeAxes, autoFitAxes, getGridMode, hideXNumbers, hideYNumbers } from '@/utils/graphCalculations';
-import type { GridMode } from '@/types';
+import type { GridMode, PageSize } from '@/types';
+import { getPanel, putPanel, panelCount, panelIndexOfSeries, updatePanelSeries, optimizePanel, addLinked, removeLinked } from '@/utils/panels';
+import { getPage, PAGE_SIZES } from '@/utils/page';
 
 export default function GraphDoc({ docId, visible }: { docId: string; visible: boolean }) {
   const [config, setConfigState] = useState<GraphConfig>(DEFAULT_GRAPH_CONFIG);
@@ -104,7 +106,7 @@ export default function GraphDoc({ docId, visible }: { docId: string; visible: b
   const copyGraph = async () => {
     try {
       // the promise goes straight into ClipboardItem so Safari still treats this as a user click
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': svgToPng(generateGraphSVG(config, true), 3) })]);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': svgToPng(composeSvg(config, true), 3) })]);
       setCopyState('copied');
     } catch {
       setCopyState('failed');
@@ -148,135 +150,116 @@ export default function GraphDoc({ docId, visible }: { docId: string; visible: b
     return () => document.removeEventListener('keydown', onKey);
   }, [undo, redo, visible]);
 
-  // ── Series management ────────────────────────────────────────────────────
+  // ── Panels: 0 = main graph, 1.. = linked graphs below (x axis shared) ────
+  const [selPanel, setSelPanel] = useState(0);
+  const sel = Math.min(selPanel, panelCount(config) - 1);
+  const selCfg = getPanel(config, sel);
+
+  const handleUpdatePanel = useCallback((i: number, updates: Partial<GraphConfig>) => {
+    setConfig(prev => putPanel(prev, i, { ...getPanel(prev, i), ...updates }));
+  }, [setConfig]);
+
+  const handleSelectPanel = useCallback((i: number) => {
+    setSelPanel(i);
+    const pc = getPanel(configRef.current, i);
+    setActiveSeries(cur => pc.series.some(x => x.id === cur) ? cur : (pc.series[0]?.id ?? cur));
+  }, []);
+
+  const handleAddLinked = useCallback(() => {
+    const r = addLinked(configRef.current);
+    setConfig(r.config);
+    setSelPanel(panelCount(r.config) - 1);
+    setActiveSeries(r.seriesId);
+  }, [setConfig]);
+
+  const handleRemoveLinked = useCallback((panelId: string) => {
+    if (!confirm('Odstranim ta graf?')) return;
+    setConfig(prev => removeLinked(prev, panelId));
+    setSelPanel(0);
+    setActiveSeries(configRef.current.series[0].id);
+  }, [setConfig]);
+
+  // ── Series management (always inside the panel that owns the series) ─────
+  const editSeries = useCallback((seriesId: string, fn: (s: Series[]) => Series[], fit = false) => {
+    setConfig(prev => {
+      const i = panelIndexOfSeries(prev, seriesId);
+      return i < 0 ? prev : updatePanelSeries(prev, i, fn, fit);
+    });
+  }, [setConfig]);
 
   const handleAddSeries = useCallback(() => {
     setConfig(prev => {
+      const i = Math.min(selPanel, panelCount(prev) - 1);
+      const cur = getPanel(prev, i).series;
       const newId = crypto.randomUUID();
-      const color = SERIES_COLORS[prev.series.length % SERIES_COLORS.length];
-      const newSeries: Series = { id: newId, name: `Serija ${prev.series.length + 1}`, color, smooth: false, data_points: [] };
+      const color = SERIES_COLORS[cur.length % SERIES_COLORS.length];
       setActiveSeries(newId);
-      return { ...prev, series: [...prev.series, newSeries] };
+      return updatePanelSeries(prev, i, s => [...s, { id: newId, name: `Serija ${cur.length + 1}`, color, smooth: false, data_points: [] }], false);
     });
-  }, []);
+  }, [setConfig, selPanel]);
 
   const handleRemoveSeries = useCallback((id: string) => {
     setConfig(prev => {
-      if (prev.series.length <= 1) return prev;
-      const newSeries = prev.series.filter(s => s.id !== id);
-      setActiveSeries(newSeries[0].id);
-      return { ...prev, series: newSeries, ...autoFitAxes(newSeries) };
+      const i = panelIndexOfSeries(prev, id);
+      if (i < 0 || getPanel(prev, i).series.length <= 1) return prev;
+      const rest = getPanel(prev, i).series.filter(s => s.id !== id);
+      setActiveSeries(rest[0].id);
+      return updatePanelSeries(prev, i, () => rest, true);
     });
-  }, []);
+  }, [setConfig]);
 
-  const handleUpdateSeriesColor = useCallback((id: string, color: string) => {
-    setConfig(prev => ({ ...prev, series: prev.series.map(s => s.id === id ? { ...s, color } : s) }));
-  }, []);
-
-  const handleUpdateSeriesName = useCallback((id: string, name: string) => {
-    setConfig(prev => ({ ...prev, series: prev.series.map(s => s.id === id ? { ...s, name } : s) }));
-  }, []);
-
-  const handleUpdateSeriesSmooth = useCallback((id: string, smooth: boolean) => {
-    setConfig(prev => ({ ...prev, series: prev.series.map(s => s.id === id ? { ...s, smooth } : s) }));
-  }, []);
+  const handleUpdateSeriesColor = useCallback((id: string, color: string) => editSeries(id, ss => ss.map(s => s.id === id ? { ...s, color } : s)), [editSeries]);
+  const handleUpdateSeriesName = useCallback((id: string, name: string) => editSeries(id, ss => ss.map(s => s.id === id ? { ...s, name } : s)), [editSeries]);
+  const handleUpdateSeriesSmooth = useCallback((id: string, smooth: boolean) => editSeries(id, ss => ss.map(s => s.id === id ? { ...s, smooth } : s)), [editSeries]);
 
   // ── Point management ─────────────────────────────────────────────────────
-
-  const handleAddPoint = useCallback((seriesId: string) => {
-    setConfig(prev => {
-      const newSeries = prev.series.map(s =>
-        s.id === seriesId ? { ...s, data_points: [...s.data_points, { id: crypto.randomUUID(), x: 0, y: 0 }] } : s
-      );
-      return { ...prev, series: newSeries, ...autoFitAxes(newSeries) };
-    });
-  }, []);
+  const handleAddPoint = useCallback((seriesId: string) =>
+    editSeries(seriesId, ss => ss.map(s => s.id === seriesId ? { ...s, data_points: [...s.data_points, { id: crypto.randomUUID(), x: 0, y: 0 }] } : s), true), [editSeries]);
 
   // A line drawn from an existing point extends that series; a disconnected one starts a new series.
   const handleAddPoints = useCallback((seriesId: string, pts: Array<{ x: number; y: number }>) => {
     setConfig(prev => {
-      const active = prev.series.find(s => s.id === seriesId);
+      const i = panelIndexOfSeries(prev, seriesId);
+      if (i < 0) return prev;
+      const ss = getPanel(prev, i).series;
+      const active = ss.find(s => s.id === seriesId);
       const start = pts[0];
       const connected = !active || active.data_points.length === 0 ||
         active.data_points.some(q => q.x === start.x && q.y === start.y);
-
-      if (!connected && prev.series.length < SERIES_COLORS.length) {
+      if (!connected && ss.length < SERIES_COLORS.length) {
         const newId = crypto.randomUUID();
         setActiveSeries(newId);
         const created: Series = {
-          id: newId,
-          name: `Serija ${prev.series.length + 1}`,
-          color: SERIES_COLORS[prev.series.length % SERIES_COLORS.length],
-          smooth: false,
+          id: newId, name: `Serija ${ss.length + 1}`, color: SERIES_COLORS[ss.length % SERIES_COLORS.length], smooth: false,
           data_points: pts.map(p => ({ id: crypto.randomUUID(), x: p.x, y: p.y })),
         };
-        return { ...prev, series: [...prev.series, created] };
+        return updatePanelSeries(prev, i, s => [...s, created], false);
       }
-
-      return {
-        ...prev,
-        series: prev.series.map(s => {
-          if (s.id !== seriesId) return s;
-          const next = [...s.data_points];
-          for (const p of pts) {
-            if (!next.some(q => q.x === p.x && q.y === p.y)) next.push({ id: crypto.randomUUID(), x: p.x, y: p.y });
-          }
-          return { ...s, data_points: next };
-        }),
-      };
+      return updatePanelSeries(prev, i, all => all.map(s => {
+        if (s.id !== seriesId) return s;
+        const next = [...s.data_points];
+        for (const p of pts) if (!next.some(q => q.x === p.x && q.y === p.y)) next.push({ id: crypto.randomUUID(), x: p.x, y: p.y });
+        return { ...s, data_points: next };
+      }), false);
     });
   }, [setConfig]);
 
-  const handleMovePoint = useCallback((seriesId: string, pointId: string, x: number, y: number) => {
-    setConfig(prev => ({
-      ...prev,
-      series: prev.series.map(s =>
-        s.id === seriesId ? { ...s, data_points: s.data_points.map(p => p.id === pointId ? { ...p, x, y } : p) } : s
-      ),
-    }));
-  }, []);
+  const mapPoint = (seriesId: string, pointId: string, fn: (p: import('@/types').DataPoint) => import('@/types').DataPoint | null) =>
+    (ss: Series[]) => ss.map(s => s.id !== seriesId ? s : { ...s, data_points: s.data_points.flatMap(p => { if (p.id !== pointId) return [p]; const r = fn(p); return r ? [r] : []; }) });
 
-  const handleUpdatePointNames = useCallback((seriesId: string, pointId: string, patch: { x_name?: string; y_name?: string }) => {
-    setConfig(prev => ({
-      ...prev,
-      series: prev.series.map(s =>
-        s.id === seriesId ? { ...s, data_points: s.data_points.map(p => p.id === pointId ? { ...p, ...patch } : p) } : s
-      ),
-    }));
-  }, [setConfig]);
-
-  const handleDeletePoint = useCallback((seriesId: string, pointId: string) => {
-    setConfig(prev => ({
-      ...prev,
-      series: prev.series.map(s =>
-        s.id === seriesId ? { ...s, data_points: s.data_points.filter(p => p.id !== pointId) } : s
-      ),
-    }));
-  }, [setConfig]);
-
-  const handleRemovePoint = useCallback((seriesId: string, pointId: string) => {
-    setConfig(prev => {
-      const newSeries = prev.series.map(s =>
-        s.id === seriesId ? { ...s, data_points: s.data_points.filter(p => p.id !== pointId) } : s
-      );
-      return { ...prev, series: newSeries, ...autoFitAxes(newSeries) };
-    });
-  }, []);
-
-  const handleUpdatePoint = useCallback((seriesId: string, id: string, x: number, y: number) => {
-    setConfig(prev => {
-      const newSeries = prev.series.map(s =>
-        s.id === seriesId ? { ...s, data_points: s.data_points.map(p => p.id === id ? { ...p, x, y } : p) } : s
-      );
-      return { ...prev, series: newSeries, ...autoFitAxes(newSeries) };
-    });
-  }, []);
+  const handleMovePoint = useCallback((seriesId: string, pointId: string, x: number, y: number) =>
+    editSeries(seriesId, mapPoint(seriesId, pointId, p => ({ ...p, x, y }))), [editSeries]);
+  const handleUpdatePointNames = useCallback((seriesId: string, pointId: string, patch: { x_name?: string; y_name?: string }) =>
+    editSeries(seriesId, mapPoint(seriesId, pointId, p => ({ ...p, ...patch }))), [editSeries]);
+  const handleDeletePoint = useCallback((seriesId: string, pointId: string) =>
+    editSeries(seriesId, mapPoint(seriesId, pointId, () => null)), [editSeries]);
+  const handleRemovePoint = useCallback((seriesId: string, pointId: string) =>
+    editSeries(seriesId, mapPoint(seriesId, pointId, () => null), true), [editSeries]);
+  const handleUpdatePoint = useCallback((seriesId: string, id: string, x: number, y: number) =>
+    editSeries(seriesId, mapPoint(seriesId, id, p => ({ ...p, x, y })), true), [editSeries]);
 
   // ── Config / export ──────────────────────────────────────────────────────
-
-  const handleUpdateConfig = useCallback((updates: Partial<GraphConfig>) => {
-    setConfig(prev => ({ ...prev, ...updates }));
-  }, []);
+  const handleUpdateConfig = useCallback((updates: Partial<GraphConfig>) => handleUpdatePanel(selPanel, updates), [handleUpdatePanel, selPanel]);
 
   const handleLoadGraph = useCallback((loaded: GraphConfig) => {
     // Migrate old saved graphs that stored data_points at the top level
@@ -303,7 +286,7 @@ export default function GraphDoc({ docId, visible }: { docId: string; visible: b
 
   const handleExportPng = useCallback(async () => {
     try {
-      const blob = await svgToPng(generateGraphSVG(config, true));
+      const blob = await svgToPng(composeSvg(config, true));
       downloadPng(blob, config.name ? `${config.name}.png` : `graf_${new Date().toISOString().split('T')[0]}.png`);
     } catch {
       alert('Napaka pri izvažanju. Prosim poskusite ponovno.');
@@ -339,24 +322,31 @@ export default function GraphDoc({ docId, visible }: { docId: string; visible: b
                 </div>
                 <RibbonButton icon={Icons.zoomIn} label="Povečaj" onClick={() => setZoom(z => Math.min(2, z + 0.25))} />
                 <RibbonButton icon={Icons.home} label="Ponastavi pogled" onClick={() => setZoom(1)} />
-                <RibbonButton icon={Icons.fit} label="Optimiziraj" onClick={() => handleUpdateConfig(optimizeAxes(config.series))}
-                  disabled={config.series.every(x => x.data_points.length === 0)} title="Prilagodi osi narisanim točkam: skrči prazen prostor" />
+                <RibbonButton icon={Icons.fit} label="Optimiziraj" onClick={() => setConfig(prev => optimizePanel(prev, sel))}
+                  disabled={selCfg.series.every(x => x.data_points.length === 0)} title="Prilagodi osi narisanim točkam: skrči prazen prostor" />
+              </RibbonGroup>
+              <RibbonGroup label="List">
+                {PAGE_SIZES.map(sz => (
+                  <RibbonButton key={sz} icon={Icons.size} label={sz} active={getPage(config).size === sz} onClick={() => handleUpdatePanel(0, { page_size: sz as PageSize, pos_x: undefined, pos_y: undefined })} title={`Velikost lista ${sz}`} />
+                ))}
+                <RibbonButton icon={Icons.size} label="Pokončno" active={getPage(config).orient === 'portrait'} onClick={() => handleUpdatePanel(0, { page_orient: 'portrait' })} />
+                <RibbonButton icon={Icons.size} label="Ležeče" active={getPage(config).orient === 'landscape'} onClick={() => handleUpdatePanel(0, { page_orient: 'landscape' })} />
               </RibbonGroup>
               <RibbonGroup label="Mreža">
                 {([['both', 'Obe', Icons.gridBoth], ['vertical', 'Navpična', Icons.gridV], ['horizontal', 'Vodoravna', Icons.gridH], ['none', 'Brez', Icons.gridNone]] as [GridMode, string, React.ReactNode][]).map(([m, l, ic]) => (
-                  <RibbonButton key={m} icon={ic} label={l} active={getGridMode(config) === m} onClick={() => handleUpdateConfig({ grid_mode: m, hide_grid: false })} />
+                  <RibbonButton key={m} icon={ic} label={l} active={getGridMode(selCfg) === m} onClick={() => handleUpdateConfig({ grid_mode: m, hide_grid: false })} />
                 ))}
               </RibbonGroup>
               <RibbonGroup label="Velikost">
                 {([['8×8', 8, 8], ['10×10', 10, 10], ['12×8', 12, 8], ['15×10', 15, 10]] as [string, number, number][]).map(([l, w, h]) => (
-                  <RibbonButton key={l} icon={Icons.size} label={l} active={config.width_cm === w && config.height_cm === h} onClick={() => handleUpdateConfig({ width_cm: w, height_cm: h })} />
+                  <RibbonButton key={l} icon={Icons.size} label={l} active={selCfg.width_cm === w && selCfg.height_cm === h} onClick={() => handleUpdateConfig({ width_cm: w, height_cm: h })} />
                 ))}
               </RibbonGroup>
               <RibbonGroup label="Številke na oseh">
-                <RibbonButton icon={Icons.noNumX} label="Brez številk X" active={hideXNumbers(config)}
-                  onClick={() => handleUpdateConfig({ hide_x_numbers: !hideXNumbers(config), hide_y_numbers: hideYNumbers(config), hide_numbers: undefined })} />
-                <RibbonButton icon={Icons.noNumY} label="Brez številk Y" active={hideYNumbers(config)}
-                  onClick={() => handleUpdateConfig({ hide_y_numbers: !hideYNumbers(config), hide_x_numbers: hideXNumbers(config), hide_numbers: undefined })} />
+                <RibbonButton icon={Icons.noNumX} label="Brez številk X" active={hideXNumbers(selCfg)}
+                  onClick={() => handleUpdateConfig({ hide_x_numbers: !hideXNumbers(selCfg), hide_y_numbers: hideYNumbers(selCfg), hide_numbers: undefined })} />
+                <RibbonButton icon={Icons.noNumY} label="Brez številk Y" active={hideYNumbers(selCfg)}
+                  onClick={() => handleUpdateConfig({ hide_y_numbers: !hideYNumbers(selCfg), hide_x_numbers: hideXNumbers(selCfg), hide_numbers: undefined })} />
               </RibbonGroup>
           </>
         </Ribbon>
@@ -379,10 +369,10 @@ export default function GraphDoc({ docId, visible }: { docId: string; visible: b
         }}>
           <AiGraph onApply={handleApplyAi} />
           <hr className="divider" />
-          <Controls config={config} onUpdateConfig={handleUpdateConfig} />
+          <Controls config={selCfg} onUpdateConfig={handleUpdateConfig} />
           <hr className="divider" />
           <DataTable
-            series={config.series}
+            series={selCfg.series}
             activeSeries={activeSeries}
             onSelectSeries={setActiveSeries}
             onAddSeries={handleAddSeries}
@@ -401,7 +391,7 @@ export default function GraphDoc({ docId, visible }: { docId: string; visible: b
         {/* Main graph area */}
         <main style={{ flex: 1, overflow: 'auto', padding: 32, display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
           {/* client-only: crop uses measured text widths, which the server cannot reproduce */}
-          {restored && <GraphPreview config={config} onUpdateConfig={handleUpdateConfig} activeSeries={activeSeries} onAddPoints={handleAddPoints} onMovePoint={handleMovePoint} onDeletePoint={handleDeletePoint} zoom={zoom} textMode={textMode} setTextMode={setTextMode} />}
+          {restored && <GraphPreview config={config} onUpdatePanel={handleUpdatePanel} selPanel={sel} onSelectPanel={handleSelectPanel} onAddLinked={handleAddLinked} onRemoveLinked={handleRemoveLinked} activeSeries={activeSeries} onAddPoints={handleAddPoints} onMovePoint={handleMovePoint} onDeletePoint={handleDeletePoint} zoom={zoom} textMode={textMode} setTextMode={setTextMode} />}
         </main>
       </div>
 

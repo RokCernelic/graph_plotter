@@ -24,6 +24,26 @@ export interface Guide { id: string; x1: number; y1: number; x2: number; y2: num
 
 export interface TextNote { id: string; text: string; x: number; y: number; }
 
+export type PageSize = 'A3' | 'A4' | 'A5';
+export type PageOrient = 'portrait' | 'landscape';
+
+/** A graph stacked under the main one: own series, y axis, size and annotations; the x axis is shared with the main graph. */
+export interface LinkedPanel {
+  id: string;
+  series: Series[];
+  y_label: string;
+  y_min: number;
+  y_max: number;
+  y_tick_step?: number;
+  hidden_y_ticks?: number[];
+  height_cm: number;
+  x_label_offset?: LabelPos;
+  y_label_offset?: LabelPos;
+  texts?: TextNote[];
+  guides?: Guide[];
+  hide_y_numbers?: boolean;
+}
+
 export interface GraphConfig {
   id?: string;
   name?: string;
@@ -49,6 +69,11 @@ export interface GraphConfig {
   hide_y_numbers?: boolean;
   hide_grid?: boolean;
   grid_mode?: GridMode;
+  linked?: LinkedPanel[]; // graphs below the main one (x axis synchronised)
+  page_size?: PageSize;
+  page_orient?: PageOrient;
+  pos_x?: number; // position of the graph block on the sheet, mm
+  pos_y?: number;
 }
 
 export const DEFAULT_GRAPH_CONFIG: GraphConfig = {

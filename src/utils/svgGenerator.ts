@@ -1,3 +1,4 @@
+import { getPanel } from '@/utils/panels';
 import { GraphConfig, Series } from '@/types';
 import { getGridMode, hideXNumbers, hideYNumbers, getGraphDimensions, getScaleInfo, dataToPixel, generateTicks, GraphDimensions, ScaleInfo } from './graphCalculations';
 
@@ -445,6 +446,27 @@ export function generateGraphSVG(config: GraphConfig, forExport = false, skipLab
 
   lines.push('</svg>');
   return lines.join('\n');
+}
+
+/** All panels (main + linked) as one SVG: x axes aligned, panels stacked without gaps. */
+export function composeSvg(config: GraphConfig, forExport = true): string {
+  const panels = [config, ...(config.linked ?? []).map((_, j) => getPanel(config, j + 1))];
+  if (panels.length === 1) return generateGraphSVG(config, forExport);
+  const info = panels.map(pc => {
+    const b = getContentBounds(pc);
+    return { pc, b, left: getGraphDimensions(pc).marginLeft - b.x };
+  });
+  const maxLeft = Math.max(...info.map(i => i.left));
+  let y = 0, W = 0;
+  const parts: string[] = [];
+  for (const { pc, b, left } of info) {
+    const x = maxLeft - left;
+    const svg = generateGraphSVG(pc, forExport).replace('<svg ', `<svg x="${x.toFixed(1)}" y="${y.toFixed(1)}" `);
+    parts.push(svg);
+    W = Math.max(W, x + b.w);
+    y += b.h;
+  }
+  return `<svg width="${W.toFixed(1)}" height="${y.toFixed(1)}" viewBox="0 0 ${W.toFixed(1)} ${y.toFixed(1)}" xmlns="http://www.w3.org/2000/svg" style="display:block;background:white;">${parts.join('')}</svg>`;
 }
 
 export async function svgToPng(svgString: string, scale = 1): Promise<Blob> {

@@ -3,12 +3,18 @@
 import React, { useMemo, useState, useRef, useCallback, useEffect } from 'react';
 import { GraphConfig, TextNote } from '@/types';
 import { optimizeAxes } from '@/utils/graphCalculations';
-import { generateGraphSVG, getDefaultLabelPositions, getLabelPositions, getContentBounds, AXIS_LABEL_FS } from '@/utils/svgGenerator';
+import { generateGraphSVG, composeSvg, getDefaultLabelPositions, getLabelPositions, getContentBounds, AXIS_LABEL_FS } from '@/utils/svgGenerator';
+import { getPanel, panelCount } from '@/utils/panels';
+import { getPage, MM_TO_PX } from '@/utils/page';
 import { CM_TO_PX, getGraphDimensions, getScaleInfo, generateTicks } from '@/utils/graphCalculations';
 
 interface GraphPreviewProps {
   config: GraphConfig;
-  onUpdateConfig: (updates: Partial<GraphConfig>) => void;
+  onUpdatePanel: (panel: number, updates: Partial<GraphConfig>) => void;
+  selPanel: number;
+  onSelectPanel: (i: number) => void;
+  onAddLinked: () => void;
+  onRemoveLinked: (panelId: string) => void;
   activeSeries: string;
   onAddPoints: (seriesId: string, pts: Array<{ x: number; y: number }>) => void;
   onMovePoint: (seriesId: string, pointId: string, x: number, y: number) => void;
@@ -18,7 +24,25 @@ interface GraphPreviewProps {
   setTextMode: (v: boolean | ((m: boolean) => boolean)) => void;
 }
 
-const PREVIEW_MAX = 640;
+interface GraphCardProps {
+  config: GraphConfig;
+  onUpdateConfig: (updates: Partial<GraphConfig>) => void;
+  activeSeries: string;
+  onAddPoints: (seriesId: string, pts: Array<{ x: number; y: number }>) => void;
+  onMovePoint: (seriesId: string, pointId: string, x: number, y: number) => void;
+  onDeletePoint: (seriesId: string, pointId: string) => void;
+  displayScale: number;
+  textMode: boolean;
+  setTextMode: (v: boolean | ((m: boolean) => boolean)) => void;
+  isLast: boolean;
+  isLinked: boolean;
+  selected: boolean;
+  showSelection: boolean;
+  onFocus: () => void;
+  onAddLinked: () => void;
+  onRemove: () => void;
+}
+
 const MIN_CM = 4;
 const MAX_CM = 30;
 
@@ -267,10 +291,10 @@ function DraggableLabel({ text, svgX, svgY, displayScale, isXLabel, weight = 600
   );
 }
 
-export default function GraphPreview({ config, onUpdateConfig, activeSeries, onAddPoints, onMovePoint, onDeletePoint, zoom, textMode, setTextMode }: GraphPreviewProps) {
+function GraphCard({ config, onUpdateConfig, activeSeries: activeSeriesProp, onAddPoints, onMovePoint, onDeletePoint, displayScale, textMode, setTextMode, isLast, isLinked, selected, showSelection, onFocus, onAddLinked, onRemove }: GraphCardProps) {
+  const activeSeries = config.series.some(s => s.id === activeSeriesProp) ? activeSeriesProp : (config.series[0]?.id ?? activeSeriesProp);
   const svgString = useMemo(() => generateGraphSVG(config, false, true), [config]);
   const bounds = useMemo(() => getContentBounds(config), [config]);
-  const printSvg = useMemo(() => generateGraphSVG(config, true), [config]);
 
   const [isDragging, setIsDragging] = useState(false);
   const [menu, setMenu] = useState<MenuState>(null);
@@ -282,8 +306,6 @@ export default function GraphPreview({ config, onUpdateConfig, activeSeries, onA
 
   const naturalW = bounds.w;
   const naturalH = bounds.h;
-  const fitScale = Math.min(PREVIEW_MAX / naturalW, PREVIEW_MAX / naturalH, 1);
-  const displayScale = fitScale * zoom;
   const displayW = Math.round(naturalW * displayScale);
   const displayH = Math.round(naturalH * displayScale);
 
@@ -451,44 +473,15 @@ export default function GraphPreview({ config, onUpdateConfig, activeSeries, onA
   const activeColor = config.series.find(s => s.id === activeSeries)?.color ?? '#0a2e0e';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%', maxWidth: PREVIEW_MAX + 40 }}>
-
-      {/* Toolbar */}
-      <div className="no-print" style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        background: 'var(--canvas)', border: '1px solid var(--hairline)',
-        borderRadius: 'var(--r-md)', padding: '8px 14px', boxShadow: 'var(--shadow-sm)',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <span style={{ fontSize: 12, color: 'var(--body)', fontWeight: 500, whiteSpace: 'nowrap' }}>
-            {config.width_cm} × {config.height_cm} cm
-          </span>
-          <span style={{ color: 'var(--hairline)' }}>|</span>
-          <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{totalPoints} točk</span>
-          {config.name && (
-            <>
-              <span style={{ color: 'var(--hairline)' }}>|</span>
-              <span style={{ fontSize: 12, color: 'var(--muted)', fontStyle: 'italic' }}>{config.name}</span>
-            </>
-          )}
-        </div>
-
-      </div>
-
-      <div className="no-print" style={{ fontSize: 11, color: 'var(--muted)' }}>
-        Shift + vleci = nariši črto (točke se dodajo izbrani seriji) · Alt + vleci = črtkana pomožna črta (desni klik nanjo jo izbriše); oboje po mreži · gumb »T« + klik = besedilo · desni klik na številke osi = korak in min · točke: vleci (Alt = prosto) · oznake osi: vleci, dvojni klik, desni klik
-      </div>
-
+    <>
       {/* Graph card with resize handle */}
-      <div style={{ position: 'relative', display: 'inline-block', alignSelf: 'flex-start' }}>
+      <div onMouseDownCapture={onFocus} style={{ position: 'relative', display: 'inline-block', alignSelf: 'flex-start' }}>
         <div style={{
           background: '#ffffff',
-          border: `1px solid ${isDragging ? 'var(--forest)' : 'var(--hairline)'}`,
-          borderRadius: 'var(--r-lg)',
-          boxShadow: isDragging ? '0 0 0 3px rgba(47,125,246,0.3)' : 'var(--shadow-md)',
-          padding: 24,
+          outline: isDragging ? '2px solid var(--forest)' : (showSelection && selected ? '1px dashed var(--forest)' : '1px dashed transparent'),
+          outlineOffset: 2,
+          padding: 0,
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          transition: 'border-color 0.15s, box-shadow 0.15s',
           userSelect: 'none',
         }}>
           <div
@@ -616,6 +609,27 @@ export default function GraphPreview({ config, onUpdateConfig, activeSeries, onA
           </svg>
         </div>
 
+        {isLast && (
+          <button
+            className="btn btn-secondary no-print"
+            onClick={onAddLinked}
+            title="Pod ta graf doda nov graf s sinhronizirano osjo x"
+            style={{ position: 'absolute', top: '100%', right: 0, marginTop: 4, padding: '2px 8px', fontSize: 11, whiteSpace: 'nowrap', zIndex: 4 }}
+          >
+            + Povezan graf
+          </button>
+        )}
+        {isLinked && (
+          <button
+            className="btn btn-ghost no-print"
+            onClick={onRemove}
+            title="Odstrani ta graf"
+            style={{ position: 'absolute', top: 2, right: 2, padding: '0 6px', fontSize: 13 }}
+          >
+            ✕
+          </button>
+        )}
+
         {isDragging && (
           <div style={{
             position: 'absolute', bottom: 28, right: 8, background: 'var(--forest)', color: 'white',
@@ -658,7 +672,142 @@ export default function GraphPreview({ config, onUpdateConfig, activeSeries, onA
         />
       )}
 
-      <div className="hidden print:block" dangerouslySetInnerHTML={{ __html: printSvg }} />
+    </>
+  );
+}
+
+export default function GraphPreview({ config, onUpdatePanel, selPanel, onSelectPanel, onAddLinked, onRemoveLinked, activeSeries, onAddPoints, onMovePoint, onDeletePoint, zoom, textMode, setTextMode }: GraphPreviewProps) {
+  const page = getPage(config);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [hostW, setHostW] = useState(900);
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setHostW(el.clientWidth));
+    ro.observe(el);
+    setHostW(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+
+  const n = panelCount(config);
+  const panels = useMemo(() => Array.from({ length: n }, (_, i) => getPanel(config, i)), [config, n]);
+  const fit = Math.min(1.5, Math.max(0.25, (hostW - 4) / (page.wMm * MM_TO_PX)));
+  const ds = fit * zoom;
+
+  // stack the panels: x axes aligned, no gaps
+  const layout = useMemo(() => {
+    const infos = panels.map(pc => {
+      const b = getContentBounds(pc);
+      return { b, left: getGraphDimensions(pc).marginLeft - b.x };
+    });
+    const maxLeft = Math.max(...infos.map(i => i.left));
+    let y = 0, w = 0;
+    const items = infos.map(i => {
+      const it = { x: maxLeft - i.left, y, w: i.b.w, h: i.b.h };
+      y += i.b.h; w = Math.max(w, it.x + i.b.w);
+      return it;
+    });
+    return { items, w, h: y };
+  }, [panels]);
+
+  const posX = config.pos_x ?? 15, posY = config.pos_y ?? 15;
+  const blockWmm = layout.w / MM_TO_PX, blockHmm = layout.h / MM_TO_PX;
+  const clampPos = (x: number, y: number) => ({
+    x: Math.round(Math.max(0, Math.min(Math.max(0, page.wMm - blockWmm), x)) * 2) / 2,
+    y: Math.round(Math.max(0, Math.min(Math.max(0, page.hMm - blockHmm), y)) * 2) / 2,
+  });
+
+  const startMove = (e: React.MouseEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const sx = e.clientX, sy = e.clientY, ox = posX, oy = posY;
+    const move = (ev: MouseEvent) => {
+      const p = clampPos(ox + (ev.clientX - sx) / (ds * MM_TO_PX), oy + (ev.clientY - sy) / (ds * MM_TO_PX));
+      onUpdatePanel(0, { pos_x: p.x, pos_y: p.y });
+    };
+    const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+  };
+
+  const totalPoints = panels.reduce((c, pc) => c + pc.series.reduce((m, s) => m + s.data_points.length, 0), 0);
+
+  return (
+    <div ref={hostRef} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="no-print" style={{
+        display: 'flex', alignItems: 'center', gap: 16,
+        background: 'var(--canvas)', border: '1px solid var(--hairline)',
+        borderRadius: 'var(--r-md)', padding: '8px 14px', boxShadow: 'var(--shadow-sm)',
+      }}>
+        <span style={{ fontSize: 12, color: 'var(--body)', fontWeight: 500, whiteSpace: 'nowrap' }}>
+          {page.size} {page.orient === 'portrait' ? 'pokončno' : 'ležeče'}
+        </span>
+        <span style={{ color: 'var(--hairline)' }}>|</span>
+        <span style={{ fontSize: 12, color: 'var(--body)', whiteSpace: 'nowrap' }}>{config.width_cm} × {config.height_cm} cm</span>
+        <span style={{ color: 'var(--hairline)' }}>|</span>
+        <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{totalPoints} točk</span>
+        {config.name && (
+          <>
+            <span style={{ color: 'var(--hairline)' }}>|</span>
+            <span style={{ fontSize: 12, color: 'var(--muted)', fontStyle: 'italic' }}>{config.name}</span>
+          </>
+        )}
+      </div>
+
+      <div className="no-print" style={{ fontSize: 11, color: 'var(--muted)' }}>
+        Shift + vleci = nariši črto (točke se dodajo izbrani seriji) · Alt + vleci = črtkana pomožna črta (desni klik nanjo jo izbriše); oboje po mreži · gumb »T« + klik = besedilo · desni klik na številke osi = korak in min · točke: vleci (Alt = prosto) · oznake osi: vleci, dvojni klik, desni klik · graf na listu premakneš z ročajem »⠿« nad njim
+      </div>
+
+      {/* The sheet: graphs sit on it exactly as they will print */}
+      <div className="no-print" style={{
+        position: 'relative', width: page.wMm * MM_TO_PX * ds, height: page.hMm * MM_TO_PX * ds,
+        background: '#ffffff', boxShadow: 'var(--shadow-md)', margin: '0 auto', flexShrink: 0,
+      }}>
+        <div style={{ position: 'absolute', left: posX * MM_TO_PX * ds, top: posY * MM_TO_PX * ds, width: layout.w * ds, height: layout.h * ds }}>
+          <div
+            onMouseDown={startMove}
+            title="Povleci za premik grafa po listu"
+            style={{
+              position: 'absolute', top: -18, left: 0, height: 16, padding: '0 6px', cursor: 'move',
+              fontSize: 11, lineHeight: '16px', color: 'var(--muted)', background: 'var(--canvas)',
+              border: '1px solid var(--hairline)', borderRadius: 4, userSelect: 'none', whiteSpace: 'nowrap', zIndex: 3,
+            }}
+          >
+            ⠿ premakni
+          </div>
+          {panels.map((pc, i) => (
+            <div key={pc.id ?? i} style={{ position: 'absolute', left: layout.items[i].x * ds, top: layout.items[i].y * ds }}>
+              <GraphCard
+                config={pc}
+                onUpdateConfig={u => onUpdatePanel(i, u)}
+                activeSeries={activeSeries}
+                onAddPoints={onAddPoints}
+                onMovePoint={onMovePoint}
+                onDeletePoint={onDeletePoint}
+                displayScale={ds}
+                textMode={textMode}
+                setTextMode={setTextMode}
+                isLast={i === n - 1}
+                isLinked={i > 0}
+                selected={selPanel === i}
+                showSelection={n > 1}
+                onFocus={() => onSelectPanel(i)}
+                onAddLinked={onAddLinked}
+                onRemove={() => onRemoveLinked(pc.id ?? '')}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Print: only the sheet, true size */}
+      <div className="print-sheet" style={{ display: 'none' }}>
+        <style>{`@page { size: ${page.size} ${page.orient}; margin: 0; }`}</style>
+        <div style={{ position: 'relative', width: `${page.wMm}mm`, height: `${page.hMm}mm`, overflow: 'hidden', background: '#fff' }}>
+          <div style={{ position: 'absolute', left: `${posX}mm`, top: `${posY}mm` }}
+            dangerouslySetInnerHTML={{ __html: composeSvg(config, true) }} />
+        </div>
+      </div>
     </div>
   );
 }
