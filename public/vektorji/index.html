@@ -50,10 +50,7 @@ input:focus,select:focus{outline:none;border-color:var(--forest);box-shadow:0 0 
         <select id="colVal"><option value="#2563eb">Modra</option><option value="#16a34a">Zelena</option><option value="#9333ea">Vijolična</option><option value="#ea580c">Oranžna</option><option value="#0f172a">Črna</option><option value="#dc2626">Rdeča</option></select></div>
       <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="dashVal" style="width:auto"> Črtkan vektor</label>
     </section>
-    <section>
-      <h2>Merilo</h2>
-      <div class="row"><label for="perVal">Vrednost enega kvadratka mreže</label><input type="number" id="perVal" min="0.001" step="any" value="1"></div>
-      </section>
+    <input type="hidden" id="perVal">
     <section>
       <h2>Meritve</h2>
       <div id="readout"></div>
