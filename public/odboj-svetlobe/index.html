@@ -230,6 +230,14 @@ input[type=text]:focus,input[type=number]:focus,select:focus,textarea:focus{outl
   <div class="splitter" id="split" title="Povleci za spremembo širine"></div>
   <aside class="right">
 
+    <section id="aiSec">
+      <h2>AI risba</h2>
+      <textarea id="aiPrompt" rows="5" placeholder="npr. Predmet, visok 1 cm, stoji 4 cm pred zbiralno lečo z goriščno razdaljo 2,5 cm. Nariši sliko." style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px;resize:vertical;color:var(--ink);background:var(--canvas)"></textarea>
+      <button id="aiBtn" class="btn btn-primary" style="width:100%;margin-top:6px">Nariši</button>
+      <div id="aiErr" style="font-size:12px;color:#dc2626;margin-top:6px" hidden></div>
+      <div class="muted" style="font-size:11px;margin-top:6px">Zamenja trenutno risbo; uporabi samo elemente Optike. Ctrl/⌘ + Enter za pošiljanje.</div>
+    </section>
+
     <section id="selPanel" class="sel" hidden>
       <div class="name" id="selName"></div>
       <div class="row" id="srcRow">
@@ -1857,6 +1865,79 @@ function demo(){
 new ResizeObserver(resize).observe(stage);
 window.addEventListener('resize',resize);
 resize();
+/* ---------- AI risba: besedilo naloge -> elementi Optike ---------- */
+function buildScene(sc){
+  const PX=PX_CM, E=sc.elements||[], byId={}, out=[];
+  const num=(v,d)=>Number.isFinite(+v)&&v!==null&&v!==''?+v:d;
+  const P=(x,y)=>({x:num(x,0)*PX,y:-num(y,0)*PX});
+  let seq=0; const newId=()=>'ai'+Date.now().toString(36)+'-'+(seq++);
+  const reg=(e,o)=>{o.id=newId();if(e.id)byId[e.id]=o;if(e.name)o.name=e.name;out.push(o);return o;};
+  for(const e of E){ // 1. vse razen predmetov (leče morajo obstajati prej)
+    if(e.type==='lens'){const p=P(e.x,e.y);reg(e,{type:'lens',x:p.x,y:p.y,h:num(e.height,10)/2*PX,rot:0,f:Math.abs(num(e.f,3))*PX,kind:e.kind==='diverging'?'div':'conv',show2F:true});}
+    else if(e.type==='source'){const p=P(e.x,e.y);reg(e,{type:'source',x:p.x,y:p.y,ang:-num(e.angle_deg,0)*Math.PI/180,mode:['single','parallel','fan','white'].includes(e.mode)?e.mode:'single'});}
+    else if(e.type==='mirror'||e.type==='wall'){const a=P(e.x1,e.y1),b=P(e.x2,e.y2);reg(e,{type:e.type,a,b});}
+    else if(e.type==='curved_mirror'){const a=P(e.x1,e.y1),b=P(e.x2,e.y2);reg(e,{type:'curved',a,b,bulge:num(e.bulge,2)*PX});}
+    else if(e.type==='glass'){const a=P(e.x1,e.y1),b=P(e.x2,e.y2),mat=MATS[e.material]?e.material:'steklo';reg(e,{type:'glass',a,b,rot:0,shape:['rect','prism','semi'].includes(e.shape)?e.shape:'rect',mat,n:MATS[mat].n||1.5});}
+    else if(e.type==='person'){const p=P(e.x,e.y);reg(e,{type:'person',x:p.x,y:p.y,name:e.name||'Oseba'});}
+    else if(e.type==='text'){const p=P(e.x,e.y);reg(e,{type:'text',x:p.x,y:p.y,text:String(e.text||'').replace(/\\n/g,'\n'),size:num(e.size,16),color:'#0f172a',bold:false});}
+  }
+  const lensList=out.filter(o=>o.type==='lens');
+  for(const e of E){
+    if(e.type!=='object')continue;
+    const L=byId[e.lens]||lensList[0]; if(!L)continue;
+    const G=lensGeo(L);
+    const o={type:'objarrow',x:0,y:0,h:0,rays:Array.isArray(e.rays)&&e.rays.length?e.rays.filter(r=>r>=1&&r<=3):[1,2,3],showImg:e.show_image!==false,lensId:L.id};
+    if(e.from_image_of&&byId[e.from_image_of]&&byId[e.from_image_of].type==='objarrow'){
+      const A=byId[e.from_image_of],LA=out.find(q=>q.id===A.lensId),GA=lensGeo(LA),Ib=lensImage(GA,{x:A.x,y:A.y}),It=lensImage(GA,{x:A.x,y:A.y-A.h});
+      if(!Ib||Ib.inf||!It||It.inf)continue;
+      o.x=Ib.x;o.y=Ib.y;o.h=(Ib.y-It.y);
+    }else{
+      const d=num(e.distance,4)*PX;
+      o.x=L.x-G.ax.x*d;o.y=L.y-G.ax.y*d;o.h=num(e.height,1)*PX;
+    }
+    if(e.image_name)o.imgName=e.image_name;
+    reg(e,o);
+  }
+  for(const e of E){
+    if(e.type!=='link')continue;
+    const a=byId[e.from],b=byId[e.to]; if(a&&b&&a!==b)out.push({type:'link',from:a.id,to:b.id,id:newId()});
+  }
+  return out;
+}
+function sceneBox(list){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const add=(x,y)=>{x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);};
+  for(const o of list){
+    if(o.a){add(o.a.x,o.a.y);add(o.b.x,o.b.y);}
+    else if(o.type==='lens'){const G=lensGeo(o);add(G.top.x,G.top.y);add(G.bot.x,G.bot.y);add(o.x-o.f*2,o.y);add(o.x+o.f*2,o.y);}
+    else if(o.type==='objarrow'){const L=list.find(q=>q.id===o.lensId);add(o.x,o.y);if(L){const G=lensGeo(L),T={x:o.x,y:o.y-o.h},I=lensImage(G,T),B=lensImage(G,{x:o.x,y:o.y});add(T.x,T.y);if(I&&!I.inf)add(I.x,I.y);if(B&&!B.inf)add(B.x,B.y);}}
+    else if(o.type==='text'){add(o.x,o.y);add(o.x+String(o.text).split('\n').reduce((m,s)=>Math.max(m,s.length),0)*o.size*.55,o.y+(String(o.text).split('\n').length)*o.size*1.3);}
+    else if(o.x!=null)add(o.x,o.y);
+  }
+  return x1<x0?null:{x0,y0,x1,y1};
+}
+async function aiDraw(){
+  const prompt=$('aiPrompt').value.trim(),err=$('aiErr'),btn=$('aiBtn');
+  if(!prompt||btn.disabled)return;
+  err.hidden=true;btn.disabled=true;btn.textContent='Rišem …';
+  try{
+    const res=await fetch('/api/generate-optics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt})});
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error||'Napaka.');
+    const list=buildScene(data.scene);
+    if(!list.length)throw new Error('AI ni vrnil uporabnih elementov. Poskusi znova.');
+    const b=sceneBox(list),d=Sheet.dims(page);
+    const cx=page.x+d.w/2,cy=page.y+d.h*.4;
+    if(b){const dx=cx-(b.x0+b.x1)/2,dy=cy-(b.y0+b.y1)/2;
+      const mv=o=>{if(o.a){o.a.x+=dx;o.a.y+=dy;o.b.x+=dx;o.b.y+=dy;}else if(o.x!=null){o.x+=dx;o.y+=dy;}};list.forEach(mv);}
+    const pr=ser();objs=list;sel=null;record(pr);
+    if(page.show)fitSheet();else resetView();
+    refreshUI();draw();
+  }catch(e){err.textContent=e.message||'Napaka.';err.hidden=false;}
+  finally{btn.disabled=false;btn.textContent='Nariši';}
+}
+$('aiBtn').addEventListener('click',aiDraw);
+$('aiPrompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();aiDraw();}});
+
 })();
 
 (function(){const s=document.getElementById('split'),app=document.querySelector('.app');
