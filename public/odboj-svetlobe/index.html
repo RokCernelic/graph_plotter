@@ -353,6 +353,10 @@ const SEMI_N=180;
 const fmt2=v=>v.toFixed(2).replace('.',',');
 const cv=document.getElementById('cv'), ctx=cv.getContext('2d'), stage=document.getElementById('stage');
 const $=id=>document.getElementById(id);
+/* tanjše črte: vse debeline na platnu se pomnožijo s faktorjem (1 cm = 20 px, prejšnje črte so bile predebele) */
+const LW_F=0.55;
+{const d=Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype,'lineWidth');
+ Object.defineProperty(ctx,'lineWidth',{get(){return d.get.call(this)/LW_F;},set(v){d.set.call(this,Math.max(0.6,v*LW_F));},configurable:true});}
 let W=0,H=0,dpr=1,inited=false;
 const view={z:1,x:0,y:0};
 let page=Sheet.norm({});let ribbonPage=null;
