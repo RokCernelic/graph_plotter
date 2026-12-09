@@ -72,6 +72,7 @@ export interface GraphConfig {
   linked?: LinkedPanel[]; // graphs below the main one (x axis synchronised)
   page_size?: PageSize;
   page_orient?: PageOrient;
+  page_hidden?: boolean; // sheet hidden: graphs shown and printed on their own
   pos_x?: number; // position of the graph block on the sheet, mm
   pos_y?: number;
 }

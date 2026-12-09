@@ -691,8 +691,6 @@ export default function GraphPreview({ config, onUpdatePanel, selPanel, onSelect
 
   const n = panelCount(config);
   const panels = useMemo(() => Array.from({ length: n }, (_, i) => getPanel(config, i)), [config, n]);
-  const fit = Math.min(1.5, Math.max(0.25, (hostW - 4) / (page.wMm * MM_TO_PX)));
-  const ds = fit * zoom;
 
   // stack the panels: x axes aligned, no gaps
   const layout = useMemo(() => {
@@ -710,7 +708,12 @@ export default function GraphPreview({ config, onUpdatePanel, selPanel, onSelect
     return { items, w, h: y };
   }, [panels]);
 
-  const posX = config.pos_x ?? 15, posY = config.pos_y ?? 15;
+  const showPage = !config.page_hidden;
+  const fit = showPage
+    ? Math.min(1.5, Math.max(0.25, (hostW - 4) / (page.wMm * MM_TO_PX)))
+    : Math.min(640 / layout.w, 640 / layout.h, 1);
+  const ds = fit * zoom;
+  const posX = showPage ? (config.pos_x ?? 15) : 0, posY = showPage ? (config.pos_y ?? 15) : 0;
   const blockWmm = layout.w / MM_TO_PX, blockHmm = layout.h / MM_TO_PX;
   const clampPos = (x: number, y: number) => ({
     x: Math.round(Math.max(0, Math.min(Math.max(0, page.wMm - blockWmm), x)) * 2) / 2,
@@ -740,7 +743,7 @@ export default function GraphPreview({ config, onUpdatePanel, selPanel, onSelect
         borderRadius: 'var(--r-md)', padding: '8px 14px', boxShadow: 'var(--shadow-sm)',
       }}>
         <span style={{ fontSize: 12, color: 'var(--body)', fontWeight: 500, whiteSpace: 'nowrap' }}>
-          {page.size} {page.orient === 'portrait' ? 'pokončno' : 'ležeče'}
+          {showPage ? `${page.size} ${page.orient === 'portrait' ? 'pokončno' : 'ležeče'}` : 'brez lista'}
         </span>
         <span style={{ color: 'var(--hairline)' }}>|</span>
         <span style={{ fontSize: 12, color: 'var(--body)', whiteSpace: 'nowrap' }}>{config.width_cm} × {config.height_cm} cm</span>
@@ -760,11 +763,12 @@ export default function GraphPreview({ config, onUpdatePanel, selPanel, onSelect
 
       {/* The sheet: graphs sit on it exactly as they will print */}
       <div className="no-print" style={{
-        position: 'relative', width: page.wMm * MM_TO_PX * ds, height: page.hMm * MM_TO_PX * ds,
-        background: '#ffffff', boxShadow: 'var(--shadow-md)', margin: '0 auto', flexShrink: 0,
+        position: 'relative',
+        width: showPage ? page.wMm * MM_TO_PX * ds : layout.w * ds, height: showPage ? page.hMm * MM_TO_PX * ds : layout.h * ds,
+        background: '#ffffff', boxShadow: showPage ? 'var(--shadow-md)' : 'none', margin: showPage ? '0 auto' : '16px 0 0', flexShrink: 0,
       }}>
         <div style={{ position: 'absolute', left: posX * MM_TO_PX * ds, top: posY * MM_TO_PX * ds, width: layout.w * ds, height: layout.h * ds }}>
-          <div
+          {showPage && <div
             onMouseDown={startMove}
             title="Povleci za premik grafa po listu"
             style={{
@@ -774,7 +778,7 @@ export default function GraphPreview({ config, onUpdatePanel, selPanel, onSelect
             }}
           >
             ⠿ premakni
-          </div>
+          </div>}
           {panels.map((pc, i) => (
             <div key={pc.id ?? i} style={{ position: 'absolute', left: layout.items[i].x * ds, top: layout.items[i].y * ds }}>
               <GraphCard
@@ -802,9 +806,9 @@ export default function GraphPreview({ config, onUpdatePanel, selPanel, onSelect
 
       {/* Print: only the sheet, true size */}
       <div className="print-sheet" style={{ display: 'none' }}>
-        <style>{`@page { size: ${page.size} ${page.orient}; margin: 0; }`}</style>
-        <div style={{ position: 'relative', width: `${page.wMm}mm`, height: `${page.hMm}mm`, overflow: 'hidden', background: '#fff' }}>
-          <div style={{ position: 'absolute', left: `${posX}mm`, top: `${posY}mm` }}
+        {showPage && <style>{`@page { size: ${page.size} ${page.orient}; margin: 0; }`}</style>}
+        <div style={{ position: 'relative', ...(showPage ? { width: `${page.wMm}mm`, height: `${page.hMm}mm`, overflow: 'hidden' } : {}), background: '#fff' }}>
+          <div style={showPage ? { position: 'absolute', left: `${posX}mm`, top: `${posY}mm` } : undefined}
             dangerouslySetInnerHTML={{ __html: composeSvg(config, true) }} />
         </div>
       </div>

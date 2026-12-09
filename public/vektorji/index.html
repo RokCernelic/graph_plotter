@@ -64,6 +64,7 @@ input:focus,select:focus{outline:none;border-color:var(--forest);box-shadow:0 0 
   </aside>
 </div>
 <div class="modal" id="openModal" hidden><div><h2>Shranjeno</h2><div id="openList"></div><button id="openClose" style="margin-top:8px">Zapri</button></div></div>
+<script src="/sheet.js"></script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -73,18 +74,20 @@ const cv=$('cv'), ctx=cv.getContext('2d'), stage=$('stage');
 let W=0,H=0,dpr=1;
 let vecs=[], sel=[], view={z:1,x:60,y:0}, opts={snap:true,grid:true,vals:true,comps:false,print:false}, scale={per:1,unit:'N'}, nid=1;
 let undoSt=[], redoSt=[];
+let page=defPage();
+function defPage(p){const n=Sheet.norm(p);if(!p||p.x==null){n.x=-2;n.y=Sheet.dims(n).h/GRID-2;}return n;}
 const COLORS=['#2563eb','#16a34a','#9333ea','#ea580c','#0f172a'];
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
 /* ---------- stanje, razveljavi ---------- */
-const ser=()=>JSON.stringify({vecs,view,opts:{...opts,print:false},scale,nid});
-function load(s){const o=JSON.parse(s);vecs=o.vecs||[];view=o.view||view;Object.assign(opts,o.opts||{});opts.print=false;scale=o.scale||scale;nid=o.nid||1;sel=[];syncUI();}
+const ser=()=>JSON.stringify({vecs,view,opts:{...opts,print:false},scale,nid,page});
+function load(s){const o=JSON.parse(s);vecs=o.vecs||[];view=o.view||view;Object.assign(opts,o.opts||{});opts.print=false;scale=o.scale||scale;nid=o.nid||1;page=defPage(o.page);sel=[];syncUI();}
 function record(prev){undoSt.push(prev||ser());if(undoSt.length>100)undoSt.shift();redoSt=[];save();syncHist();}
 function undo(){if(!undoSt.length)return;redoSt.push(ser());load(undoSt.pop());save();syncHist();draw();}
 function redo(){if(!redoSt.length)return;undoSt.push(ser());load(redoSt.pop());save();syncHist();draw();}
 function syncHist(){$('undoBtn').disabled=!undoSt.length;$('redoBtn').disabled=!redoSt.length;}
 function save(){try{localStorage.setItem(SAVE_KEY,ser());}catch(_){}}
-function syncUI(){$('perVal').value=scale.per;$('unitVal').value=scale.unit;
+function syncUI(){if(ribbonPage)ribbonPage.refresh();$('perVal').value=scale.per;$('unitVal').value=scale.unit;
   [['optSnap','snap'],['optGrid','grid'],['optVals','vals'],['optComps','comps']].forEach(([i,k])=>$(i).checked=!!opts[k]);
   updateZoom();refreshPanel();}
 
@@ -109,6 +112,26 @@ const mag=v=>len(v)*scale.per;
 function nextLabel(){const used=new Set(vecs.map(v=>v.label));for(const c of 'abcdefghijklmnopqrstuvwxyz'){if(!used.has(c))return c;}return 'v'+nid;}
 function mk(x1,y1,x2,y2,extra){return Object.assign({id:nid++,x1,y1,x2,y2,color:COLORS[(vecs.filter(v=>!v.res&&!v.helper).length)%COLORS.length],label:'',dash:false},extra||{});}
 
+/* ---------- list ---------- */
+let ribbonPage=null;
+const sheetPx=()=>Sheet.dims(page);
+const sheetRect=()=>{const d=sheetPx();return{x:tx(page.x),y:ty(page.y),w:d.w*view.z,h:d.h*view.z};};
+function fitSheet(){const d=sheetPx(),z=Math.max(.2,Math.min(4,Math.min((W-50)/d.w,(H-60)/d.h)));
+  view.z=z;view.x=(W-d.w*z)/2-page.x*GRID*z;view.y=(H-d.h*z)/2+(page.y*GRID)*z+0;view.y=(H-d.h*z)/2+page.y*GRID*z;updateZoom();}
+function resetView(){if(page.show)fitSheet();else view={z:1,x:60,y:H-60};updateZoom();save();draw();}
+function renderSheet(Sx){
+  const d=sheetPx(),sv={view,W,H,dpr,sel,pr:opts.print,cur};
+  view={z:1,x:-page.x*GRID,y:page.y*GRID};W=d.w;H=d.h;dpr=Sx;sel=[];cur=null;opts.print=true;
+  cv.width=Math.round(W*Sx);cv.height=Math.round(H*Sx);draw();
+  const out=document.createElement('canvas');out.width=cv.width;out.height=cv.height;const o=out.getContext('2d');o.fillStyle='#fff';o.fillRect(0,0,out.width,out.height);o.drawImage(cv,0,0);
+  view=sv.view;W=sv.W;H=sv.H;dpr=sv.dpr;sel=sv.sel;cur=sv.cur;opts.print=sv.pr;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);draw();
+  return out;}
+let sheetDrag=null;
+Sheet.attach({canvas:cv,rect:sheetRect,disabled:()=>!page.show,
+  onStart(){sheetDrag={prev:ser(),x:page.x,y:page.y};},
+  onMove(dx,dy){page.x=Math.round((sheetDrag.x+dx/S())*2)/2;page.y=Math.round((sheetDrag.y-dy/S())*2)/2;draw();},
+  onEnd(){record(sheetDrag.prev);sheetDrag=null;}});
+
 /* ---------- risanje ---------- */
 function arrow(x1,y1,x2,y2,color,w,dash,head){
   ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=w;ctx.setLineDash(dash?[7,5]:[]);
@@ -123,6 +146,7 @@ function draw(){
     for(let x=((view.x%s)+s)%s;x<W;x+=s){ctx.moveTo(Math.round(x)+.5,0);ctx.lineTo(Math.round(x)+.5,H);}
     for(let y=((view.y%s)+s)%s;y<H;y+=s){ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(W,Math.round(y)+.5);}ctx.stroke();
     ctx.strokeStyle='#94a3b8';ctx.beginPath();ctx.moveTo(0,Math.round(view.y)+.5);ctx.lineTo(W,Math.round(view.y)+.5);ctx.moveTo(Math.round(view.x)+.5,0);ctx.lineTo(Math.round(view.x)+.5,H);ctx.stroke();}
+  if(!pv&&page.show){const r=sheetRect();Sheet.frame(ctx,r,W,H,Sheet.label(page));}
   const showComps=opts.comps;
   vecs.forEach(v=>{
     const isSel=sel.includes(v.id)&&!pv, X1=tx(v.x1),Y1=ty(v.y1),X2=tx(v.x2),Y2=ty(v.y2);
@@ -211,7 +235,7 @@ $('delBtn').addEventListener('click',del);
 $('flipBtn').addEventListener('click',()=>{if(!sel.length)return;record();vecs.filter(v=>sel.includes(v.id)).forEach(v=>{[v.x1,v.x2]=[v.x2,v.x1];[v.y1,v.y2]=[v.y2,v.y1];});refreshPanel();draw();});
 $('undoBtn').addEventListener('click',undo);$('redoBtn').addEventListener('click',redo);
 $('zOut').addEventListener('click',()=>setZoom(view.z/1.25));$('zIn').addEventListener('click',()=>setZoom(view.z*1.25));
-$('zReset').addEventListener('click',()=>{view={z:1,x:60,y:H-60};updateZoom();save();draw();});
+$('zReset').addEventListener('click',resetView);
 function selVecs(){return sel.map(id=>vecs.find(v=>v.id===id)).filter(Boolean);}
 function copyOf(v,dx,dy){return mk(v.x1+dx,v.y1+dy,v.x2+dx,v.y2+dy,{color:v.color,helper:true,dash:true,label:''});}
 $('sumTri').addEventListener('click',()=>{
@@ -253,8 +277,8 @@ $('copyBtn').addEventListener('click',()=>{let p;try{p=navigator.clipboard.write
 $('pngBtn').addEventListener('click',()=>{exportBlob().then(b=>{const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='vektorji_'+new Date().toISOString().split('T')[0]+'.png';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u);}).catch(()=>alert('Napaka pri izvažanju. Prosim poskusite ponovno.'));});
 $('printBtn').addEventListener('click',()=>window.print());
 let printPrev=false;
-addEventListener('beforeprint',()=>{printPrev=opts.print;opts.print=true;draw();});
-addEventListener('afterprint',()=>{opts.print=printPrev;draw();});
+Sheet.installPrint(renderSheet,()=>page,on=>{if(on){printPrev=opts.print;opts.print=true;}else opts.print=printPrev;draw();});
+ribbonPage=Sheet.mountRibbon(()=>page,np=>{const o=page;page=Sheet.norm(np);record();if(page.show&&(!o.show||o.size!==page.size||o.orient!==page.orient))fitSheet();if(!page.show&&o.show){view={z:1,x:60,y:H-60};}updateZoom();save();draw();});
 const getLib=()=>{try{const t=JSON.parse(localStorage.getItem(LIB_KEY)||'[]');return Array.isArray(t)?t:[];}catch(_){return [];}};
 $('saveBtn').addEventListener('click',()=>{
   const name=(prompt('Ime:','Vektorji '+(getLib().length+1))||'').trim();if(!name)return;
@@ -293,7 +317,7 @@ addEventListener('keydown',e=>{
 let inited=false;
 function resize(){const r=stage.getBoundingClientRect();dpr=devicePixelRatio||1;W=Math.max(200,r.width);H=Math.max(200,r.height);
   cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.width=W+'px';cv.style.height=H+'px';
-  if(!inited){inited=true;view.y=H-60;try{const raw=localStorage.getItem(SAVE_KEY);if(raw)load(raw);}catch(_){}syncUI();syncHist();}
+  if(!inited){inited=true;view.y=H-60;let ld=false;try{const raw=localStorage.getItem(SAVE_KEY);if(raw){load(raw);ld=true;}}catch(_){}if(!ld)fitSheet();syncUI();syncHist();}
   draw();}
 new ResizeObserver(resize).observe(stage);resize();
 })();

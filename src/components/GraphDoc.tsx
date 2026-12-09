@@ -326,11 +326,22 @@ export default function GraphDoc({ docId, visible }: { docId: string; visible: b
                   disabled={selCfg.series.every(x => x.data_points.length === 0)} title="Prilagodi osi narisanim točkam: skrči prazen prostor" />
               </RibbonGroup>
               <RibbonGroup label="List">
-                {PAGE_SIZES.map(sz => (
-                  <RibbonButton key={sz} icon={Icons.size} label={sz} active={getPage(config).size === sz} onClick={() => handleUpdatePanel(0, { page_size: sz as PageSize, pos_x: undefined, pos_y: undefined })} title={`Velikost lista ${sz}`} />
-                ))}
-                <RibbonButton icon={Icons.size} label="Pokončno" active={getPage(config).orient === 'portrait'} onClick={() => handleUpdatePanel(0, { page_orient: 'portrait' })} />
-                <RibbonButton icon={Icons.size} label="Ležeče" active={getPage(config).orient === 'landscape'} onClick={() => handleUpdatePanel(0, { page_orient: 'landscape' })} />
+                <RibbonButton icon={Icons.size} label={config.page_hidden ? 'Prikaži list' : 'Skrij list'} active={!config.page_hidden}
+                  onClick={() => handleUpdatePanel(0, { page_hidden: !config.page_hidden })} title="Prikaži ali skrij list (A4 …); brez lista se graf prikaže in natisne samostojno" />
+                <div className="rbtn" style={{ cursor: 'default', gap: 3 }}>
+                  <select value={getPage(config).size} disabled={!!config.page_hidden} title="Velikost lista"
+                    onChange={e => handleUpdatePanel(0, { page_size: e.target.value as PageSize, pos_x: undefined, pos_y: undefined })}
+                    style={{ fontSize: 12, padding: '2px 4px', minWidth: 62 }}>
+                    {PAGE_SIZES.map(sz => <option key={sz} value={sz}>{sz}</option>)}
+                  </select>
+                  <select value={getPage(config).orient} disabled={!!config.page_hidden} title="Usmerjenost lista"
+                    onChange={e => handleUpdatePanel(0, { page_orient: e.target.value as 'portrait' | 'landscape' })}
+                    style={{ fontSize: 12, padding: '2px 4px', minWidth: 62 }}>
+                    <option value="portrait">Pokončno</option>
+                    <option value="landscape">Ležeče</option>
+                  </select>
+                  <span className="rbtn-label">Format</span>
+                </div>
               </RibbonGroup>
               <RibbonGroup label="Mreža">
                 {([['both', 'Obe', Icons.gridBoth], ['vertical', 'Navpična', Icons.gridV], ['horizontal', 'Vodoravna', Icons.gridH], ['none', 'Brez', Icons.gridNone]] as [GridMode, string, React.ReactNode][]).map(([m, l, ic]) => (

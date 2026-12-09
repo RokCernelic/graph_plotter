@@ -325,6 +325,7 @@ input[type=text]:focus,input[type=number]:focus,select:focus,textarea:focus{outl
   </aside>
 </div>
 
+<script src="/sheet.js"></script>
 <script>
 (function(){
 'use strict';
@@ -346,6 +347,7 @@ const cv=document.getElementById('cv'), ctx=cv.getContext('2d'), stage=document.
 const $=id=>document.getElementById(id);
 let W=0,H=0,dpr=1,inited=false;
 const view={z:1,x:0,y:0};
+let page=Sheet.norm({});let ribbonPage=null;
 let objs=[], sel=null, drag=null;
 const opts={angles:true,hide:false,snap:false,print:false};
 
@@ -552,10 +554,11 @@ function scheduleSave(){
   },250);
 }
 let curTask=null;
-function curState(){return {objs:JSON.parse(JSON.stringify(objs,(k,v)=>k==='_box'?undefined:v)),view:{z:view.z,x:view.x,y:view.y},opts:{...opts},curTask};}
+function curState(){return {objs:JSON.parse(JSON.stringify(objs,(k,v)=>k==='_box'?undefined:v)),view:{z:view.z,x:view.x,y:view.y},opts:{...opts},curTask,page};}
 function applyState(d){
   objs=JSON.parse(JSON.stringify(d.objs)); sel=null;
   if(d.view){view.z=d.view.z||1;view.x=d.view.x||0;view.y=d.view.y||0;}
+  page=Sheet.norm(d.page);if(ribbonPage)ribbonPage.refresh();
   if(d.opts){Object.assign(opts,d.opts);
     $('optAng').checked=opts.angles;$('optHide').checked=opts.hide;$('optSnap').checked=opts.snap;$('optPrint').checked=opts.print;$('optDisp').checked=!!opts.dispX;$('optShowHid').checked=!!opts.showHid;}
   updateZoomLabel();refreshUI();
@@ -575,7 +578,7 @@ function resize(){
   W=Math.max(200,r.width); H=Math.max(200,r.height);
   cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
   cv.style.width=W+'px'; cv.style.height=H+'px';
-  if(!inited){inited=true;if(!loadState()&&DOC==='main')demo();}
+  if(!inited){inited=true;if(!loadState()){if(DOC==='main')demo();else fitSheet();}}
   draw();
 }
 const MIR_T=14;
@@ -919,6 +922,7 @@ function draw(){
     for(let x=x0;x<x1;x+=gs)for(let y=y0;y<y1;y+=gs)ctx.fillRect(x-.75/z,y-.75/z,1.5/z,1.5/z);
   }
 
+  if(!pv&&page.show){ctx.setTransform(dpr,0,0,dpr,0,0);Sheet.frame(ctx,sheetRect(),W,H,Sheet.label(page));ctx.setTransform(dpr*view.z,0,0,dpr*view.z,dpr*view.x,dpr*view.y);}
   ensureIds();
   /* predmeti */
   for(const o of objs){
@@ -1228,7 +1232,22 @@ function setZoom(nz,sx,sy){
   view.z=nz;view.x=sx-w.x*nz;view.y=sy-w.y*nz;
   updateZoomLabel();draw();
 }
-function resetView(){view.z=1;view.x=0;view.y=0;updateZoomLabel();}
+function sheetRect(){const d=Sheet.dims(page);return{x:view.x+page.x*view.z,y:view.y+page.y*view.z,w:d.w*view.z,h:d.h*view.z};}
+function fitSheet(){const d=Sheet.dims(page),z=Math.max(.25,Math.min(5,Math.min((W-50)/d.w,(H-60)/d.h)));
+  view.z=z;view.x=(W-d.w*z)/2-page.x*z;view.y=(H-d.h*z)/2-page.y*z;updateZoomLabel();}
+function resetView(){if(page.show)fitSheet();else{view.z=1;view.x=0;view.y=0;}updateZoomLabel();}
+function renderSheet(Sx){
+  const d=Sheet.dims(page),sv={z:view.z,x:view.x,y:view.y,W,H,dpr,pr:opts.print};
+  view.z=1;view.x=-page.x;view.y=-page.y;W=d.w;H=d.h;dpr=Sx;opts.print=true;
+  cv.width=Math.round(W*Sx);cv.height=Math.round(H*Sx);draw();
+  const out=document.createElement('canvas');out.width=cv.width;out.height=cv.height;const o=out.getContext('2d');o.fillStyle='#fff';o.fillRect(0,0,out.width,out.height);o.drawImage(cv,0,0);
+  view.z=sv.z;view.x=sv.x;view.y=sv.y;W=sv.W;H=sv.H;dpr=sv.dpr;opts.print=sv.pr;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);draw();
+  return out;}
+let sheetDrag=null;
+Sheet.attach({canvas:cv,rect:sheetRect,disabled:()=>!page.show,
+  onStart(){sheetDrag={x:page.x,y:page.y};},
+  onMove(dx,dy){page.x=Math.round(sheetDrag.x+dx/view.z);page.y=Math.round(sheetDrag.y+dy/view.z);draw();},
+  onEnd(){sheetDrag=null;scheduleSave();}});
 function snapshot(o){return JSON.parse(JSON.stringify(o));}
 
 function hitTest(px,py){
@@ -1812,8 +1831,8 @@ $('pngBtn').addEventListener('click',()=>{
 });
 $('printBtn').addEventListener('click',()=>window.print());
 let printPrev=false;
-window.addEventListener('beforeprint',()=>{printPrev=opts.print;opts.print=true;draw();});
-window.addEventListener('afterprint',()=>{opts.print=printPrev;draw();});
+Sheet.installPrint(renderSheet,()=>page,on=>{if(on){printPrev=opts.print;opts.print=true;}else opts.print=printPrev;draw();});
+ribbonPage=Sheet.mountRibbon(()=>page,np=>{const o=page;page=Sheet.norm(np);if(page.show&&(!o.show||o.size!==page.size||o.orient!==page.orient))fitSheet();if(!page.show&&o.show){view.z=1;view.x=0;view.y=0;}updateZoomLabel();scheduleSave();draw();});
 $('saveBtn').addEventListener('click',()=>{
   const T=getTasks(),cur=T.find(t=>t.id===curTask);
   const name=(prompt('Ime naloge:',cur?cur.name:'Naloga '+(T.length+1))||'').trim();
