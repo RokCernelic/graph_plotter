@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sl">
 <head>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&display=swap">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Odboj svetlobe – simulator</title>
@@ -106,6 +107,34 @@ button.pri:hover{background:#1d4ed8;color:#fff}
 .linkmsg{position:absolute;top:54px;left:50%;transform:translateX(-50%);z-index:15;background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;padding:8px 12px;border-radius:10px;font-size:14px;box-shadow:0 4px 14px rgba(15,23,42,.12);display:flex;gap:10px;align-items:center}
 .linkmsg[hidden]{display:none}
 .linkmsg button{padding:3px 10px;font-size:13px}
+
+/* Tema skladna z Grafikografom (temna): ohišje temno, platno (list za tisk) ostane belo */
+:root{color-scheme:dark;--bg:#1b1e28;--panel:#262b38;--ink:#e8ebf2;--muted:#8f98ab;--line:#3a4152;--accent:#2f7df6}
+body{font-family:'IBM Plex Sans',system-ui,-apple-system,sans-serif;color:var(--ink)}
+h2,.help summary{color:#8f98ab}
+.muted,.hint{color:#8f98ab}
+button,select,input,.tool{color:var(--ink)}
+button{background:#2f3646;border-color:var(--line)}
+button:hover{background:#2a4a7f;border-color:var(--accent)}
+button.danger:hover{background:#4a2326;border-color:#f87171;color:#fca5a5}
+button.pri{background:#2f7df6;border-color:#2f7df6;color:#fff}
+button.pri:hover{background:#5593f8;color:#fff}
+input[type=text],input[type=number],select{background:#1b1e28;color:var(--ink);border-color:var(--line)}
+.tool{background:#2f3646;border-color:var(--line)}
+.tool:hover,.tool:focus-visible{background:#2a4a7f;border-color:var(--accent)}
+.sel{background:#2a3a5c;border-color:#3d5a94}
+.a{color:#5cc8ff}.b{color:#f472b6}
+.ctxmenu{background:#262b38;border-color:var(--line);box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.ctxmenu button{background:#262b38;color:var(--ink)}
+.ctxmenu button:hover{background:#2a4a7f;color:#fff}
+/* plavajoče vrstice na belem platnu ostanejo svetle */
+.zoombar,.histbar,.legend,.drawer,.drawer button,.drawer input,.drawer select,.cur,.dsec,.linkmsg,.ghost{color:#0f172a}
+.zoombar button,.histbar button,.drawer button{background:#fff;color:#0f172a;border-color:#dde3ec}
+.zoombar button:hover,.histbar button:hover,.drawer button:hover{background:#eef4ff;border-color:#2563eb}
+.drawer input,.drawer select{background:#fff;color:#0f172a}
+.drawer button.pri{background:#2563eb;color:#fff;border-color:#2563eb}
+.drawer .muted,.drawer .hint{color:#475569}
+.legend{color:#334155}
 </style>
 </head>
 <body>

@@ -518,10 +518,10 @@ export default function GraphPreview({ config, onUpdateConfig, activeSeries, onA
       {/* Graph card with resize handle */}
       <div style={{ position: 'relative', display: 'inline-block', alignSelf: 'flex-start' }}>
         <div style={{
-          background: 'var(--canvas)',
+          background: '#ffffff',
           border: `1px solid ${isDragging ? 'var(--forest)' : 'var(--hairline)'}`,
           borderRadius: 'var(--r-lg)',
-          boxShadow: isDragging ? '0 0 0 3px rgba(10,46,14,0.12)' : 'var(--shadow-md)',
+          boxShadow: isDragging ? '0 0 0 3px rgba(47,125,246,0.3)' : 'var(--shadow-md)',
           padding: 24,
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
           transition: 'border-color 0.15s, box-shadow 0.15s',
