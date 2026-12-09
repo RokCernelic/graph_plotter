@@ -64,6 +64,12 @@ export default function Home() {
   // ── Autosave: restore last session on load, save on every change ────────
   const AUTOSAVE_KEY = 'grafikograf_autosave';
   const [restored, setRestored] = useState(false);
+  const [tab, setTab] = useState<'graf' | 'optika'>('graf');
+  const [optikaOpened, setOptikaOpened] = useState(false);
+  const selectTab = (t: 'graf' | 'optika') => {
+    setTab(t);
+    if (t === 'optika') setOptikaOpened(true);
+  };
 
   useEffect(() => {
     try {
@@ -90,7 +96,7 @@ export default function Home() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey)) return;
+      if (tab !== 'graf' || !(e.metaKey || e.ctrlKey)) return;
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       const k = e.key.toLowerCase();
@@ -99,7 +105,7 @@ export default function Home() {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [undo, redo]);
+  }, [undo, redo, tab]);
 
   // ── Series management ────────────────────────────────────────────────────
 
@@ -290,8 +296,27 @@ export default function Home() {
           <span style={{ fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>Grafikograf</span>
           <span style={{ color: 'var(--hairline)', margin: '0 4px' }}>|</span>
           <span style={{ fontSize: 12, color: 'var(--muted)' }}>Fizika — razredi 8 in 9</span>
+          <div role="tablist" style={{ display: 'flex', gap: 4, marginLeft: 16 }}>
+            {([['graf', 'Grafi'], ['optika', 'Optika']] as const).map(([id, label]) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={tab === id}
+                onClick={() => selectTab(id)}
+                style={{
+                  padding: '6px 14px', fontSize: 13, fontWeight: tab === id ? 600 : 500, cursor: 'pointer',
+                  borderRadius: 'var(--r-sm)',
+                  border: `1px solid ${tab === id ? 'var(--forest)' : 'var(--hairline)'}`,
+                  background: tab === id ? 'var(--forest)' : 'transparent',
+                  color: tab === id ? 'white' : 'var(--body)',
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: tab === 'graf' ? 'flex' : 'none', gap: 8 }}>
           <button className="btn btn-secondary no-print" onClick={undo} disabled={!flags.undo} title="Razveljavi (Ctrl/⌘ + Z)">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="9,14 4,9 9,4" /><path d="M20 20v-7a4 4 0 0 0-4-4H4" />
@@ -318,7 +343,7 @@ export default function Home() {
       </header>
 
       {/* Body: sidebar + main */}
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+      <div style={{ display: tab === 'graf' ? 'flex' : 'none', flex: 1, overflow: 'hidden' }}>
 
         {/* Sidebar */}
         <aside className="sidebar no-print" style={{
@@ -360,6 +385,16 @@ export default function Home() {
           {restored && <GraphPreview config={config} onUpdateConfig={handleUpdateConfig} activeSeries={activeSeries} onAddPoints={handleAddPoints} onMovePoint={handleMovePoint} onDeletePoint={handleDeletePoint} />}
         </main>
       </div>
+
+      {/* Optika tab: standalone simulator, isolated in an iframe so its CSS and storage stay separate */}
+      {optikaOpened && (
+        <iframe
+          src="/odboj-svetlobe/index.html"
+          title="Odboj, lom in leče"
+          allow="clipboard-write"
+          style={{ display: tab === 'optika' ? 'block' : 'none', flex: 1, width: '100%', border: 0, minHeight: 0 }}
+        />
+      )}
     </div>
   );
 }

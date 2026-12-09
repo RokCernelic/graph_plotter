@@ -1,0 +1,1788 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Odboj svetlobe – simulator</title>
+<style>
+:root{color-scheme:light;--bg:#f3f5f9;--panel:#fff;--ink:#1b2333;--muted:#5d6879;--line:#dde3ec;--accent:#2563eb;--alpha:#38bdf8;--beta:#f472b6}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+header{padding:8px 14px 6px;flex:none;display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap}
+h1{font-size:18px;margin:0}
+header p{margin:0;color:var(--muted);font-size:14px}
+.app{flex:1;min-height:0;display:grid;grid-template-columns:150px minmax(0,1fr) 270px;grid-template-rows:100%;gap:10px;padding:0 10px 10px}
+aside.left{padding:10px 8px}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:12px;min-height:0;max-height:100%;overflow:auto;align-self:start}
+h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-weight:600}
+.palette{display:flex;flex-direction:column;gap:5px}
+.tool{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:8px;padding:4px 6px;text-align:left;background:#fafbfd;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:12.5px;line-height:1.25;transition:border-color .12s,background .12s}
+.tool:hover,.tool:focus-visible{border-color:var(--accent);background:#eef4ff;outline:none}
+.tool svg{flex:none;width:34px;height:24px}
+.help summary{cursor:pointer;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#334155;font-weight:600}
+.hint{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+label.chk{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:14px;cursor:pointer}
+label.chk input{margin-top:3px}
+.sel{border:1px solid #bcd3ff;background:#f3f8ff;border-radius:10px;padding:10px 12px}
+.sel[hidden]{display:none}
+.sel .name{font-weight:600;margin-bottom:8px}
+.row{margin:8px 0}
+.row[hidden]{display:none}
+.row label{display:block;font-size:13px;color:var(--muted);margin-bottom:3px}
+select,input[type=range]{width:100%}
+select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit}
+button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--accent);background:#eef4ff}
+button.danger:hover{border-color:#dc2626;background:#fef2f2;color:#b91c1c}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+#readout{font-size:13.5px}
+#readout ul{margin:4px 0 8px;padding-left:18px}
+#readout li{margin:3px 0}
+.a{color:#0284c7;font-weight:600}.b{color:#db2777;font-weight:600}
+.muted{color:var(--muted)}
+.stage{position:relative;height:100%;min-height:0;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#fff}
+canvas{position:absolute;inset:0;touch-action:none;display:block}
+.zoombar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.94);border:1px solid var(--line);padding:4px 6px;border-radius:10px;color:var(--ink);font-size:13px}
+.zoombar button{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;width:30px;height:28px;padding:0;font-size:16px;line-height:1}
+.zoombar button:hover{background:#eef4ff;border-color:var(--accent)}
+#zoomLbl{min-width:46px;text-align:center}
+.legend{position:absolute;left:12px;bottom:10px;display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:#334155;pointer-events:none;background:rgba(255,255,255,.92);border:1px solid var(--line);padding:4px 10px;border-radius:8px}
+.legend i{display:inline-block;width:18px;border-top:3px solid #dc2626;vertical-align:middle;margin-right:5px}
+.legend i.n{border-top:2px dashed #475569}
+.ghost{position:fixed;width:84px;height:56px;margin:-28px 0 0 -42px;pointer-events:none;z-index:99;opacity:.9;background:rgba(255,255,255,.92);border:1px solid var(--accent);border-radius:10px;padding:4px}
+.ghost svg{width:100%;height:100%}
+@media (max-width:1050px) and (min-width:821px){
+  .app{grid-template-columns:140px minmax(0,1fr) 230px}
+}
+@media (max-width:820px){
+  body{height:auto;overflow:auto}
+  .app{grid-template-columns:1fr;grid-template-rows:auto}
+  aside{max-height:none}
+  .palette{display:grid;grid-template-columns:repeat(3,1fr)}
+  .stage{height:70vh;min-height:420px}
+}
+@media print{
+  header,aside,.zoombar,.legend{display:none!important}
+  body{background:#fff}
+  .app{display:block;padding:0}
+  .stage{border:none;border-radius:0}
+}
+.ctxmenu{position:fixed;z-index:100;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.18);padding:4px;display:flex;flex-direction:column;min-width:200px}
+.ctxmenu[hidden]{display:none}
+.ctxmenu button{border:0;background:#fff;color:#0f172a;font-weight:500;text-align:left;padding:9px 12px;border-radius:7px}
+.ctxmenu button:hover{background:#dbeafe;color:#0f172a}
+.ctxmenu button:hover{background:#eef4ff}
+button,select,input,.tool{color:#0f172a}
+button{background:#fff}
+input[type=text],input[type=number],select{background:#fff;color:#0f172a}
+.muted,.hint{color:#475569}
+h2{color:#334155}
+.histbar{position:absolute;top:10px;left:10px;display:flex;gap:6px;background:rgba(255,255,255,.94);border:1px solid var(--line);padding:4px 6px;border-radius:10px}
+.histbar button{padding:4px 10px;font-size:13.5px;color:#0f172a;background:#fff}
+.histbar button:disabled{opacity:.4;cursor:default;background:#fff;border-color:var(--line)}
+@media print{.histbar{display:none!important}}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:320px;max-width:92%;background:#fff;border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(15,23,42,.12);z-index:20;display:flex;flex-direction:column;color:#0f172a}
+.drawer[hidden]{display:none}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);font-size:16px}
+.dh button{border:0;font-size:16px;padding:2px 8px;color:#0f172a}
+.cur{padding:8px 14px;font-size:13px;color:#334155;background:#f8fafc;border-bottom:1px solid var(--line)}
+.dsec{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.dsec.grow{flex:1;overflow:auto}
+.dsec label,.dsec .lbl{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#334155;font-weight:600}
+.drow{display:flex;gap:6px}
+.drow input{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;color:#0f172a;background:#fff}
+button.pri{background:#2563eb;color:#fff;border-color:#2563eb}
+button.pri:hover{background:#1d4ed8;color:#fff}
+#taskList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#taskList li{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+#taskList li.on{border-color:#2563eb;background:#eff6ff}
+#taskList .tn{font-weight:600;font-size:14px;word-break:break-word}
+#taskList .td{font-size:12px;color:#475569;margin:2px 0 6px}
+#taskList .ta{display:flex;gap:4px;flex-wrap:wrap}
+#taskList .ta button{padding:3px 8px;font-size:12.5px}
+#taskList input{width:100%;padding:4px 6px;border:1px solid #2563eb;border-radius:6px;font:inherit;color:#0f172a}
+@media print{.drawer{display:none!important}}
+.linkmsg{position:absolute;top:54px;left:50%;transform:translateX(-50%);z-index:15;background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;padding:8px 12px;border-radius:10px;font-size:14px;box-shadow:0 4px 14px rgba(15,23,42,.12);display:flex;gap:10px;align-items:center}
+.linkmsg[hidden]{display:none}
+.linkmsg button{padding:3px 10px;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Odboj in lom svetlobe</h1>
+  <p>Povleci elemente na platno in spreminjaj smer žarka. Pri odboju velja α = β, pri lomu n₁·sin α = n₂·sin β.</p>
+</header>
+
+<div class="app">
+  <aside class="left">
+    <section>
+      <h2>Elementi</h2>
+      <div class="palette">
+        <div class="tool" data-kind="source" tabindex="0" role="button" aria-label="Dodaj izvir svetlobe">
+          <svg viewBox="0 0 64 44"><circle cx="14" cy="22" r="8" fill="#ffd84a" stroke="#f59e0b" stroke-width="2"/><path d="M26 22H56" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/><path d="M49 14l8 8-8 8" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Izvir svetlobe
+        </div>
+        <div class="tool" data-kind="mirror" tabindex="0" role="button" aria-label="Dodaj ravno zrcalo">
+          <svg viewBox="0 0 64 44"><rect x="8" y="22" width="48" height="10" fill="#e0ecff" stroke="#93b4e6" stroke-width="1.5"/><path d="M8 22H56" stroke="#1d4ed8" stroke-width="4"/></svg>
+          Ravno zrcalo
+        </div>
+        <div class="tool" data-kind="curved" tabindex="0" role="button" aria-label="Dodaj ukrivljeno zrcalo">
+          <svg viewBox="0 0 64 44"><path d="M46 5Q22 22 46 39" fill="none" stroke="#bfd4f6" stroke-width="8" stroke-linecap="round"/><path d="M46 5Q22 22 46 39" fill="none" stroke="#1d4ed8" stroke-width="3.5" stroke-linecap="round"/></svg>
+          Ukrivljeno zrcalo
+        </div>
+        <div class="tool" data-kind="glass" tabindex="0" role="button" aria-label="Dodaj prozorni element">
+          <svg viewBox="0 0 64 44"><rect x="14" y="10" width="36" height="24" fill="rgba(125,211,252,.4)" stroke="#0369a1" stroke-width="2"/><path d="M4 2L22 10L42 34L60 42" fill="none" stroke="#dc2626" stroke-width="2"/></svg>
+          Prozorni element
+        </div>
+        <div class="tool" data-kind="lens" tabindex="0" role="button" aria-label="Dodaj lečo">
+          <svg viewBox="0 0 64 44"><path d="M4 22H60" stroke="#64748b" stroke-dasharray="5 3"/><path d="M32 5V39" stroke="#7c3aed" stroke-width="3"/><path d="M26 11L32 5L38 11M26 33L32 39L38 33" fill="none" stroke="#7c3aed" stroke-width="2.5"/><circle cx="14" cy="22" r="2.5" fill="#7c3aed"/><circle cx="50" cy="22" r="2.5" fill="#7c3aed"/></svg>
+          Leča
+        </div>
+        <div class="tool" data-kind="objarrow" tabindex="0" role="button" aria-label="Dodaj predmet (puščico)">
+          <svg viewBox="0 0 64 44"><path d="M4 36H60" stroke="#64748b" stroke-dasharray="5 3"/><path d="M32 36V10" stroke="#0f172a" stroke-width="3"/><path d="M25 16L32 7L39 16Z" fill="#0f172a"/></svg>
+          Predmet (puščica)
+        </div>
+        <div class="tool" data-kind="person" tabindex="0" role="button" aria-label="Dodaj osebo">
+          <svg viewBox="0 0 64 44"><circle cx="32" cy="22" r="8" fill="#34d399" stroke="#065f46" stroke-width="2.5"/><text x="46" y="14" font-size="13" font-weight="700" fill="#065f46" font-family="system-ui,sans-serif">A</text></svg>
+          Oseba (točka)
+        </div>
+        <div class="tool" data-kind="link" tabindex="0" role="button" aria-label="Dodaj žarek med točkama">
+          <svg viewBox="0 0 64 44"><circle cx="10" cy="34" r="5" fill="#059669"/><circle cx="54" cy="10" r="5" fill="#059669"/><path d="M14 31L46 14" stroke="#dc2626" stroke-width="2.5"/><path d="M50 12l-9 1 4 7z" fill="#dc2626"/></svg>
+          Žarek (med točkama)
+        </div>
+        <div class="tool" data-kind="text" tabindex="0" role="button" aria-label="Dodaj napis">
+          <svg viewBox="0 0 64 44"><text x="32" y="31" text-anchor="middle" font-size="24" font-weight="700" fill="#0f172a" font-family="system-ui,sans-serif">Aa</text></svg>
+          Napis
+        </div>
+        <div class="tool" data-kind="wall" tabindex="0" role="button" aria-label="Dodaj oviro">
+          <svg viewBox="0 0 64 44"><rect x="14" y="8" width="36" height="28" fill="#334155" stroke="#94a3b8" stroke-width="3"/><path d="M14 28L28 8M14 36L36 8M24 36L46 8M36 36L50 16" stroke="#64748b" stroke-width="2"/></svg>
+          Ovira (neodbojna)
+        </div>
+      </div>
+
+    </section>
+  </aside>
+
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="linkmsg" id="linkMsg" hidden></div>
+    <div class="histbar"><button id="tasksBtn" title="Shranjene naloge">☰ Naloge</button><button id="undoBtn" title="Razveljavi (Cmd/Ctrl+Z)" disabled>↶ Razveljavi</button><button id="redoBtn" title="Uveljavi (Cmd/Ctrl+Shift+Z)" disabled>↷ Uveljavi</button></div>
+    <div class="drawer" id="drawer" hidden>
+      <div class="dh"><b>Naloge</b><button id="drawerClose" aria-label="Zapri">✕</button></div>
+      <div class="cur" id="curInfo"></div>
+      <div class="dsec">
+        <label for="taskName">Shrani trenutno platno kot novo nalogo</label>
+        <div class="drow"><input type="text" id="taskName" placeholder="npr. Naloga 3 – periskop" maxlength="60"><button id="taskSaveNew" class="pri">Shrani</button></div>
+        <button id="taskUpdate" hidden>Shrani spremembe v odprto nalogo</button>
+      </div>
+      <div class="dsec grow">
+        <div class="lbl">Shranjene naloge</div>
+        <ul id="taskList"></ul>
+      </div>
+      <div class="dsec">
+        <div class="drow"><button id="taskExport">Izvozi vse (.json)</button><button id="taskImportBtn">Uvozi …</button></div>
+        <input type="file" id="taskImport" accept=".json,application/json" hidden>
+        <div class="muted" id="taskMsg" style="font-size:12.5px;margin-top:6px"></div>
+        <div class="muted" style="font-size:12px;margin-top:6px">Naloge so shranjene v tem brskalniku. Za prenos na drug računalnik jih izvozi in tam uvozi.</div>
+      </div>
+    </div>
+    <div class="zoombar"><button id="zOut" title="Pomanjšaj" aria-label="Pomanjšaj">−</button><span id="zoomLbl">100 %</span><button id="zIn" title="Povečaj" aria-label="Povečaj">+</button><button id="zReset" title="Ponastavi pogled" aria-label="Ponastavi pogled">⌂</button></div>
+    <div class="legend"><span><i></i>žarek</span><span><i class="n"></i>vpadna pravokotnica</span><span><b style="color:#0284c7">modro</b> vpadni kot</span><span><b style="color:#db2777">rožnato</b> odbojni / lomni kot</span></div>
+  </div>
+  <aside class="right">
+
+    <section id="selPanel" class="sel" hidden>
+      <div class="name" id="selName"></div>
+      <div class="row" id="srcRow">
+        <label for="modeSel">Vrsta svetlobe</label>
+        <select id="modeSel">
+          <option value="single">En žarek</option>
+          <option value="parallel">Vzporedni snop</option>
+          <option value="fan">Pahljača žarkov</option>
+          <option value="white">Bela svetloba (razklon v mavrico)</option>
+        </select>
+        <div class="muted" style="font-size:13px;margin-top:6px">Smer žarka: <b id="angInfo"></b></div>
+        <label class="chk" style="margin-top:8px"><input type="checkbox" id="virtChk"> Navidezni žarek (črtkano, ravno skozi oviro ali zrcalo)</label>
+        <button id="showHidBtn" style="margin-top:4px">Pokaži skrite odseke</button>
+      </div>
+      <div class="row" id="curRow">
+        <label for="curSl">Ukrivljenost</label>
+        <input type="range" id="curSl" min="3" max="50" value="20">
+        <button id="flipBtn" style="margin-top:6px">⇄ Vbočeno / izbočeno</button>
+      </div>
+      <div class="row" id="glassRow">
+        <label for="glShape">Oblika</label>
+        <select id="glShape"><option value="rect">Pravokotnik (ploščica)</option><option value="prism">Trikotna prizma</option><option value="semi">Polkrog</option></select>
+        <label for="glMat" style="margin-top:8px">Snov</label>
+        <select id="glMat"><option value="steklo">Steklo (n = 1,50)</option><option value="voda">Voda (n = 1,33)</option><option value="olje">Olje (n = 1,47)</option><option value="diamant">Diamant (n = 2,42)</option><option value="led">Led (n = 1,31)</option><option value="akril">Akril – pleksi steklo (n = 1,49)</option><option value="lastni">Po meri …</option></select>
+        <label for="glN" style="margin-top:8px">Lomni količnik n</label>
+        <input type="number" id="glN" min="1" max="3" step="0.01" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit">
+      </div>
+      <div class="row" id="txtRow">
+        <label for="txtVal">Besedilo (Enter = nova vrstica)</label>
+        <textarea id="txtVal" rows="3" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;resize:vertical;color:#0f172a;background:#fff"></textarea>
+        <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap">
+          <select id="txtSize" style="width:auto"><option value="13">Majhen</option><option value="18">Srednji</option><option value="24">Velik</option><option value="34">Zelo velik</option></select>
+          <select id="txtColor" style="width:auto"><option value="#0f172a">Črna</option><option value="#dc2626">Rdeča</option><option value="#1d4ed8">Modra</option><option value="#059669">Zelena</option><option value="#db2777">Rožnata</option></select>
+          <label class="chk" style="margin:0"><input type="checkbox" id="txtBold"> Krepko</label>
+        </div>
+      </div>
+      <div class="row" id="lblRow">
+        <label for="lblVal">Napis elementa</label>
+        <div style="display:flex;gap:6px"><input type="text" id="lblVal" maxlength="40" style="flex:1;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;color:#0f172a;background:#fff"><button id="lblAuto" title="Vrni samodejni napis">↺</button></div>
+        <div class="muted" style="font-size:12px;margin-top:3px">Prazno polje = brez napisa. ↺ vrne samodejni napis.</div>
+      </div>
+      <div class="row" id="imgRow">
+        <label>Zrcalna slika točke čez</label>
+        <div id="imgList"></div>
+        <div id="imgLbls"></div>
+      </div>
+      <div class="row" id="linkRow">
+        <div id="linkInfo" style="font-size:14px;margin-bottom:6px"></div>
+        <button id="linkSwap">⇄ Obrni smer žarka</button>
+        <div class="muted" style="font-size:12px;margin-top:6px">Desni klik na del žarka ga skrije.</div>
+      </div>
+      <div class="row" id="lensRow">
+        <label for="lensKind">Vrsta leče</label>
+        <select id="lensKind"><option value="conv">Zbiralna (konveksna)</option><option value="div">Razpršilna (konkavna)</option></select>
+        <label for="lensF" style="margin-top:8px">Goriščna razdalja f (cm)</label>
+        <input type="number" id="lensF" min="1" max="40" step="0.5" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;color:#0f172a;background:#fff">
+        <label class="chk"><input type="checkbox" id="lensF1"> Pokaži F in F′</label>
+        <label class="chk"><input type="checkbox" id="lens2F"> Pokaži 2F in 2F′</label>
+        <div class="muted" style="font-size:12px">Gorišče F′ lahko premakneš z vlečenjem vijolične točke na osi. 1 cm = 1 kvadratek mreže.</div>
+      </div>
+      <div class="row" id="objRow">
+        <label>Značilni žarki</label>
+        <label class="chk"><input type="checkbox" data-ray="1"> <span style="color:#dc2626;font-weight:600">1</span> vzporedni z osjo → skozi F′</label>
+        <label class="chk"><input type="checkbox" data-ray="2"> <span style="color:#16a34a;font-weight:600">2</span> skozi središče leče</label>
+        <label class="chk"><input type="checkbox" data-ray="3"> <span style="color:#2563eb;font-weight:600">3</span> skozi F → vzporedni z osjo</label>
+        <label class="chk"><input type="checkbox" id="objShow"> Pokaži predmet</label>
+        <label class="chk"><input type="checkbox" id="objImg"> Pokaži sliko</label>
+        <label for="objImgName" style="margin-top:6px">Napis slike</label>
+        <input type="text" id="objImgName" maxlength="20" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;color:#0f172a;background:#fff">
+        <div class="muted" style="font-size:12px;margin-top:4px">Vleci vrh puščice za velikost predmeta, puščico pa vzdolž osi za razdaljo. Ob osi se sama pripne.</div>
+      </div>
+      <div class="row" id="perRow">
+        <label for="perName">Ime osebe</label>
+        <input type="text" id="perName" maxlength="14" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit">
+      </div>
+      <div class="row" id="mirRow">
+        <button id="flipMirBtn">⇄ Obrni odbojno stran</button>
+        <div class="muted" style="font-size:13px;margin-top:6px">Odbojna površina je svetla črta. Siva stran žarek absorbira.</div>
+      </div>
+      <button id="delBtn" class="danger">Izbriši element</button>
+    </section>
+
+    <section>
+      <h2>Prikaz</h2>
+      <label class="chk"><input type="checkbox" id="optAng" checked> Vpadna pravokotnica in koti</label>
+      <label class="chk"><input type="checkbox" id="optHide"> Skrij vrednosti kotov (napovej jih!)</label>
+      <label class="chk"><input type="checkbox" id="optSnap"> Pripni na mrežo</label>
+      <label class="chk"><input type="checkbox" id="optShowHid"> Prikaži vse skrite elemente (dele žarkov, kote, izvire)</label>
+      <label class="chk"><input type="checkbox" id="optDisp"> Povečaj razklon barv ×5 (bolj vidna mavrica)</label>
+      <label class="chk"><input type="checkbox" id="optPrint"> Pogled za tisk (brez mreže in ročic)</label>
+    </section>
+
+    <section>
+      <h2>Meritve</h2>
+      <div id="readout"></div>
+    </section>
+
+    <section class="btns">
+      <button id="demoBtn">Primer</button>
+      <button id="clearBtn" class="danger">Počisti vse</button>
+      <button id="copyBtn">Kopiraj sliko</button>
+      <span id="copyMsg" class="muted" style="font-size:12.5px;flex-basis:100%"></span>
+    </section>
+    <section>
+      <details class="help"><summary>Navodila</summary><p class="hint">Element povleci na platno (žarek med točkama pa klikni). Na platnu ga premikaš z vlečenjem, krajišča in ročice pa spreminjajo dolžino, smer in ukrivljenost. Klik na žarek odpre možnost navideznega žarka, desni klik na odsek žarka pa ga skrije. Element »Napis« doda poljubno besedilo (dvojni klik ga uredi). Napise (kote, imena) lahko premakneš z vlečenjem, dvojni klik jih vrne nazaj. Izbran element zavrtiš s krožno ročico. Kolešček miške (ali ščipanje) povečuje, vlečenje praznega mesta ali vlečenje z desnim (ali srednjim) gumbom miške pa premika pogled. Desni klik brez premika odpre meni.</p></details>
+    </section>
+  </aside>
+</div>
+
+<script>
+(function(){
+'use strict';
+const TAU=Math.PI*2, MAXB=40, GRID=20;
+const NAMES={lens:'Leča',objarrow:'Predmet (puščica)',link:'Žarek med točkama',text:'Napis',glass:'Prozorni element',person:'Oseba',source:'Izvir svetlobe',mirror:'Ravno zrcalo',curved:'Ukrivljeno zrcalo',wall:'Ovira (neodbojna površina)'};
+const KIND_SL={mirror:'ravno zrcalo',curved:'ukrivljeno zrcalo'};
+const MATS={
+  steklo:{n:1.50,ime:'steklo',fill:'rgba(125,211,252,.28)'},
+  voda:{n:1.33,ime:'voda',fill:'rgba(59,130,246,.18)'},
+  olje:{n:1.47,ime:'olje',fill:'rgba(234,179,8,.22)'},
+  diamant:{n:2.42,ime:'diamant',fill:'rgba(148,163,184,.25)'},
+  led:{n:1.31,ime:'led',fill:'rgba(186,230,253,.4)'},
+  akril:{n:1.49,ime:'akril',fill:'rgba(167,243,208,.3)'},
+  lastni:{n:null,ime:'snov',fill:'rgba(196,181,253,.28)'}
+};
+const SEMI_N=180;
+const fmt2=v=>v.toFixed(2).replace('.',',');
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d'), stage=document.getElementById('stage');
+const $=id=>document.getElementById(id);
+let W=0,H=0,dpr=1,inited=false;
+const view={z:1,x:0,y:0};
+let objs=[], sel=null, drag=null;
+const opts={angles:true,hide:false,snap:false,print:false};
+
+/* ---------- pomožne funkcije ---------- */
+const norm=a=>{a%=TAU;return a<0?a+TAU:a;};
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+const snapv=v=>opts.snap?Math.round(v/GRID)*GRID:v;
+const fmt=v=>v.toFixed(1).replace('.',',');
+function segDist(px,py,a,b){const ex=b.x-a.x,ey=b.y-a.y,l2=ex*ex+ey*ey||1;let t=((px-a.x)*ex+(py-a.y)*ey)/l2;t=clamp(t,0,1);return Math.hypot(px-a.x-ex*t,py-a.y-ey*t);}
+
+/* ---------- objekti ---------- */
+function mkSource(x,y,ang){return {type:'source',x,y,ang,mode:'single'};}
+function mkSeg(type,x1,y1,x2,y2){return {type,a:{x:x1,y:y1},b:{x:x2,y:y2}};}
+function mkCurved(x1,y1,x2,y2,bulge){return {type:'curved',a:{x:x1,y:y1},b:{x:x2,y:y2},bulge};}
+
+function arcInfo(o){
+  const dx=o.b.x-o.a.x, dy=o.b.y-o.a.y, c=Math.hypot(dx,dy);
+  if(c<4) return null;
+  const nx=-dy/c, ny=dx/c, mx=(o.a.x+o.b.x)/2, my=(o.a.y+o.b.y)/2;
+  const sg=o.bulge<0?-1:1, h=Math.max(Math.abs(o.bulge),3);
+  const R=(h*h+c*c/4)/(2*h);
+  const cx=mx+nx*sg*(h-R), cy=my+ny*sg*(h-R);
+  const m={x:mx+nx*sg*h,y:my+ny*sg*h};
+  const aA=Math.atan2(o.a.y-cy,o.a.x-cx), aM=Math.atan2(m.y-cy,m.x-cx), aB=Math.atan2(o.b.y-cy,o.b.x-cx);
+  const dB=norm(aB-aA), dM=norm(aM-aA);
+  return {cx,cy,R,m,aA,aB,dB,inc:dM<dB,c,nx,ny,mx,my,sg};
+}
+function onArc(A,x,y){
+  const d=norm(Math.atan2(y-A.cy,x-A.cx)-A.aA);
+  return A.inc ? d<=A.dB : (d>=A.dB||d<1e-9);
+}
+
+function wallGeo(o){
+  const x0=Math.min(o.a.x,o.b.x),x1=Math.max(o.a.x,o.b.x),y0=Math.min(o.a.y,o.b.y),y1=Math.max(o.a.y,o.b.y);
+  const rot=o.rot||0, cx=(x0+x1)/2, cy=(y0+y1)/2, c=Math.cos(rot), s=Math.sin(rot);
+  const to=(lx,ly)=>({x:cx+(lx-cx)*c-(ly-cy)*s, y:cy+(lx-cx)*s+(ly-cy)*c});
+  return {x0,x1,y0,y1,cx,cy,rot,c,s,w:x1-x0,h:y1-y0,to,P:[to(x0,y0),to(x1,y0),to(x1,y1),to(x0,y1)]};
+}
+function rotInfo(o){
+  if(o.type==='lens'){const G=lensGeo(o);return {cx:o.x,cy:o.y,ax:G.top.x,ay:G.top.y,hx:G.top.x-G.n.x*34,hy:G.top.y-G.n.y*34};}
+  if(o.type==='source'){const a=o.ang-Math.PI/2;return {cx:o.x,cy:o.y,ax:o.x,ay:o.y,hx:o.x+Math.cos(a)*48,hy:o.y+Math.sin(a)*48};}
+  if(o.type==='mirror'){
+    const M=mirrorGeo(o); if(!M) return null;
+    const cx=(o.a.x+o.b.x)/2, cy=(o.a.y+o.b.y)/2;
+    return {cx,cy,ax:cx,ay:cy,hx:cx+M.fx*46,hy:cy+M.fy*46};
+  }
+  if(o.type==='curved'){
+    const A=arcInfo(o); if(!A) return null;
+    return {cx:A.mx,cy:A.my,ax:A.m.x,ay:A.m.y,hx:A.m.x+A.nx*A.sg*42,hy:A.m.y+A.ny*A.sg*42};
+  }
+  if(o.type==='wall'||o.type==='glass'){
+    const G=wallGeo(o), a=G.to(G.cx,G.y0), hp=G.to(G.cx,G.y0-40);
+    return {cx:G.cx,cy:G.cy,ax:a.x,ay:a.y,hx:hp.x,hy:hp.y};
+  }
+  return null;
+}
+function handlesOf(o){
+  if(o.type==='lens'){const G=lensGeo(o),f=o.f,hs=[{part:'lh',x:G.bot.x,y:G.bot.y},{part:'lf',x:o.x+G.ax.x*f,y:o.y+G.ax.y*f}];if(o===sel){const ri=rotInfo(o);hs.push({part:'rot',x:ri.hx,y:ri.hy,ax:ri.ax,ay:ri.ay});}return hs;}
+  if(o.type==='objarrow'){if(o.showObj===false&&!opts.showHid&&o!==sel)return [];const T=objTip(o);return [{part:'tip',x:T.x,y:T.y}];}
+  if(o.type==='link') return [];
+  if(o.type==='person'||o.type==='text') return [];
+  if(o.type==='source'){if(srcHidden(o))return [];} 
+  if(o.type==='source'){const hs=[{part:'dir',x:o.x+Math.cos(o.ang)*70,y:o.y+Math.sin(o.ang)*70}];if(o===sel){const ri=rotInfo(o);hs.push({part:'rot',x:ri.hx,y:ri.hy,ax:ri.ax,ay:ri.ay});}return hs;}
+  let h;
+  if(o.type==='wall'||o.type==='glass'){
+    const G=wallGeo(o), q=(part,lx,ly)=>{const w=G.to(lx,ly);return {part,x:w.x,y:w.y};};
+    h=[q('a',G.x0,G.y0),q('b',G.x1,G.y1),q('c',G.x0,G.y1),q('d',G.x1,G.y0)];
+  }else h=[{part:'a',x:o.a.x,y:o.a.y},{part:'b',x:o.b.x,y:o.b.y}];
+  if(o.type==='curved'){const A=arcInfo(o); if(A) h.push({part:'m',x:A.m.x,y:A.m.y});}
+  if(o===sel){const ri=rotInfo(o); if(ri) h.push({part:'rot',x:ri.hx,y:ri.hy,ax:ri.ax,ay:ri.ay});}
+  return h;
+}
+
+/* ---------- sledenje žarkom ---------- */
+function segHit(x,y,dx,dy,a,b){
+  const ex=b.x-a.x, ey=b.y-a.y;
+  const den=dx*ey-dy*ex;
+  if(Math.abs(den)<1e-9) return null;
+  const ax=a.x-x, ay=a.y-y;
+  const t=(ax*ey-ay*ex)/den, s=(ax*dy-ay*dx)/den;
+  if(t<=1e-3||s<0||s>1) return null;
+  const l=Math.hypot(ex,ey)||1;
+  return {t,nx:-ey/l,ny:ex/l};
+}
+function arcHit(x,y,dx,dy,o){
+  const A=arcInfo(o); if(!A) return null;
+  const fx=x-A.cx, fy=y-A.cy, b=fx*dx+fy*dy, c=fx*fx+fy*fy-A.R*A.R, disc=b*b-c;
+  if(disc<0) return null;
+  const sq=Math.sqrt(disc);
+  for(const t of [-b-sq,-b+sq]){
+    if(t<=1e-3) continue;
+    const hx=x+dx*t, hy=y+dy*t;
+    if(onArc(A,hx,hy)) return {t,nx:(hx-A.cx)/A.R,ny:(hy-A.cy)/A.R};
+  }
+  return null;
+}
+function glassPoly(o){
+  const G=wallGeo(o);
+  if(o.shape==='prism') return [G.to(G.cx,G.y0),G.to(G.x1,G.y1),G.to(G.x0,G.y1)];
+  if(o.shape==='semi'){
+    const P=[], rx=G.w/2, ry=G.h;
+    for(let i=0;i<=SEMI_N;i++){const th=Math.PI+Math.PI*i/SEMI_N;P.push(G.to(G.cx+rx*Math.cos(th),G.y1+ry*Math.sin(th)));}
+    return P;
+  }
+  return G.P;
+}
+function trace(px,py,dx,dy,lam){
+  const pts=[{x:px,y:py}], hits=[];
+  let x=px,y=py,limited=false,nCur=1;
+  for(let i=0;;i++){
+    if(i>=MAXB){limited=true;break;}
+    let best=null;
+    for(const o of objs){
+      let r=null;
+      if(o.type==='mirror'){
+        const M=mirrorGeo(o);
+        if(M)for(let k=0;k<4;k++){const s=segHit(x,y,dx,dy,M.P[k],M.P[(k+1)%4]);if(s&&(!r||s.t<r.t)){r=s;r.absorb=k!==0;}}
+      }
+      else if(o.type==='wall'){
+        const P=wallGeo(o).P;
+        for(let k=0;k<4;k++){const s=segHit(x,y,dx,dy,P[k],P[(k+1)%4]);if(s&&(!r||s.t<r.t))r=s;}
+      }
+      else if(o.type==='curved') r=arcHit(x,y,dx,dy,o);
+      else if(o.type==='lens'){const G=lensGeo(o);r=segHit(x,y,dx,dy,G.top,G.bot);}
+      else if(o.type==='glass'){
+        const P=glassPoly(o), L=P.length;
+        let cx=0,cy=0;for(const p of P){cx+=p.x;cy+=p.y;}cx/=L;cy/=L;
+        for(let k=0;k<L;k++){
+          const A=P[k],B=P[(k+1)%L],s=segHit(x,y,dx,dy,A,B);
+          if(s&&(!r||s.t<r.t)){
+            if(((A.x+B.x)/2-cx)*s.nx+((A.y+B.y)/2-cy)*s.ny<0){s.nx=-s.nx;s.ny=-s.ny;} // navzven
+            r=s;
+          }
+        }
+      }
+      if(r&&(!best||r.t<best.t)) best={...r,o};
+    }
+    if(!best){pts.push({x:x+dx*6000,y:y+dy*6000});break;}
+    const hx=x+dx*best.t, hy=y+dy*best.t;
+    pts.push({x:hx,y:hy});
+    if(best.o.type==='wall'||best.absorb){hits.push({kind:'wall',x:hx,y:hy,din:[dx,dy]});break;}
+    let nx=best.nx, ny=best.ny;
+    if(best.o.type==='lens'){
+      const G=lensGeo(best.o), dpar=dx*G.ax.x+dy*G.ax.y, dperp=dx*G.n.x+dy*G.n.y;
+      if(Math.abs(dpar)>1e-6){
+        const sg=dpar>0?1:-1, k=dperp/Math.abs(dpar), hh=(hx-G.C.x)*G.n.x+(hy-G.C.y)*G.n.y, k2=k-hh/G.f;
+        let rx=G.ax.x*sg+G.n.x*k2, ry=G.ax.y*sg+G.n.y*k2; const l=Math.hypot(rx,ry);rx/=l;ry/=l;
+        hits.push({kind:'lens',x:hx,y:hy,din:[dx,dy],dout:[rx,ry]});
+        dx=rx;dy=ry;
+      }
+      x=hx;y=hy;continue;
+    }
+    if(best.o.type==='glass'){
+      const g=best.o, enter=dx*nx+dy*ny<0;
+      const ng=nOf(g,lam), n1=enter?nCur:ng, n2=enter?ng:1;
+      if(nx*dx+ny*dy>0){nx=-nx;ny=-ny;}
+      const cosI=-(dx*nx+dy*ny), eta=n1/n2, k=1-eta*eta*(1-cosI*cosI);
+      let rx,ry,ref;
+      if(k<0){const kk=2*(dx*nx+dy*ny);rx=dx-kk*nx;ry=dy-kk*ny;ref='tir';}
+      else{const c2=Math.sqrt(k);rx=eta*dx+(eta*cosI-c2)*nx;ry=eta*dy+(eta*cosI-c2)*ny;const l=Math.hypot(rx,ry);rx/=l;ry/=l;ref='refr';nCur=n2;}
+      hits.push({kind:'glass',ref,x:hx,y:hy,nx,ny,din:[dx,dy],dout:[rx,ry],n1,n2,mat:g.mat,enter});
+      dx=rx;dy=ry;x=hx;y=hy;continue;
+    }
+    if(nx*dx+ny*dy>0){nx=-nx;ny=-ny;}
+    const k=2*(dx*nx+dy*ny);
+    const rx=dx-k*nx, ry=dy-k*ny;
+    hits.push({kind:best.o.type,ref:'refl',x:hx,y:hy,nx,ny,din:[dx,dy],dout:[rx,ry]});
+    dx=rx;dy=ry;x=hx;y=hy;
+  }
+  return {pts,hits,limited};
+}
+/* bela svetloba: valovne dolžine (nm) in barve; rumena (589 nm) je osrednji žarek */
+const SPECTRUM=[[700,'#dc2626'],[620,'#f97316'],[589,'#eab308'],[530,'#16a34a'],[490,'#0891b2'],[450,'#2563eb'],[410,'#7c3aed']];
+/* razklon (disperzija) po Cauchyju: n(λ) = n + B·(1/λ² − 1/0,589²), λ v µm */
+const DISP_B={steklo:.00424,voda:.0031,olje:.0042,diamant:.023,led:.0024,akril:.0046};
+function nOf(g,lam){
+  if(!lam) return g.n;
+  const B=(DISP_B[g.mat]!=null?DISP_B[g.mat]:.0085*(g.n-1))*(opts.dispX?5:1), l=lam/1000;
+  return g.n+B*(1/(l*l)-1/(0.589*0.589));
+}
+function sourceRays(s){
+  const c=Math.cos(s.ang), sn=Math.sin(s.ang), out=[];
+  if(s.mode==='white'){
+    for(const [lam,col] of SPECTRUM) out.push({x:s.x,y:s.y,dx:c,dy:sn,central:lam===589,lam,col});
+    return out;
+  }
+  if(s.mode==='parallel'){
+    for(let k=-2;k<=2;k++) out.push({x:s.x-sn*k*18,y:s.y+c*k*18,dx:c,dy:sn,central:k===0});
+  }else if(s.mode==='fan'){
+    for(let k=-3;k<=3;k++){const a=s.ang+k*5*Math.PI/180;out.push({x:s.x,y:s.y,dx:Math.cos(a),dy:Math.sin(a),central:k===0});}
+  }else out.push({x:s.x,y:s.y,dx:c,dy:sn,central:true});
+  return out;
+}
+
+/* ---------- risanje ---------- */
+/* ---------- sprotno shranjevanje (v brskalniku) ---------- */
+const SAVE_KEY='odboj-svetlobe-stanje-v1';
+let saveT=null;
+function scheduleSave(){
+  clearTimeout(saveT);
+  saveT=setTimeout(()=>{
+    try{localStorage.setItem(SAVE_KEY,JSON.stringify(curState()));}catch(_){}
+  },250);
+}
+let curTask=null;
+function curState(){return {objs:JSON.parse(JSON.stringify(objs,(k,v)=>k==='_box'?undefined:v)),view:{z:view.z,x:view.x,y:view.y},opts:{...opts},curTask};}
+function applyState(d){
+  objs=JSON.parse(JSON.stringify(d.objs)); sel=null;
+  if(d.view){view.z=d.view.z||1;view.x=d.view.x||0;view.y=d.view.y||0;}
+  if(d.opts){Object.assign(opts,d.opts);
+    $('optAng').checked=opts.angles;$('optHide').checked=opts.hide;$('optSnap').checked=opts.snap;$('optPrint').checked=opts.print;$('optDisp').checked=!!opts.dispX;$('optShowHid').checked=!!opts.showHid;}
+  updateZoomLabel();refreshUI();
+}
+function loadState(){
+  try{
+    const raw=localStorage.getItem(SAVE_KEY); if(!raw)return false;
+    const d=JSON.parse(raw); if(!d||!Array.isArray(d.objs))return false;
+    applyState(d); curTask=d.curTask||null;
+    return true;
+  }catch(_){return false;}
+}
+window.addEventListener('beforeunload',()=>{clearTimeout(saveT);try{localStorage.setItem(SAVE_KEY,JSON.stringify(curState()));}catch(_){}});
+function resize(){
+  const r=stage.getBoundingClientRect();
+  dpr=window.devicePixelRatio||1;
+  W=Math.max(200,r.width); H=Math.max(200,r.height);
+  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+  cv.style.width=W+'px'; cv.style.height=H+'px';
+  if(!inited){inited=true;if(!loadState())demo();}
+  draw();
+}
+const MIR_T=14;
+function mirrorGeo(o){
+  const ex=o.b.x-o.a.x, ey=o.b.y-o.a.y, l=Math.hypot(ex,ey);
+  if(l<4) return null;
+  const fx=ey/l, fy=-ex/l; // odbojna stran
+  return {l,fx,fy,ux:ex/l,uy:ex===0&&ey===0?0:ey/l,
+    P:[{x:o.a.x,y:o.a.y},{x:o.b.x,y:o.b.y},{x:o.b.x-fx*MIR_T,y:o.b.y-fy*MIR_T},{x:o.a.x-fx*MIR_T,y:o.a.y-fy*MIR_T}]};
+}
+function polyPath(P){ctx.beginPath();ctx.moveTo(P[0].x,P[0].y);for(let i=1;i<P.length;i++)ctx.lineTo(P[i].x,P[i].y);ctx.closePath();}
+function drawMirror(o){
+  const M=mirrorGeo(o); if(!M) return;
+  const P=M.P;
+  polyPath(P);ctx.fillStyle='#e0ecff';ctx.fill();
+  ctx.save();ctx.clip();
+  ctx.strokeStyle='#93b4e6';ctx.lineWidth=1.3;ctx.beginPath();
+  const ux=(P[1].x-P[0].x)/M.l, uy=(P[1].y-P[0].y)/M.l;
+  for(let s=0;s<M.l+MIR_T;s+=7){
+    const bx=P[0].x+ux*s, by=P[0].y+uy*s;
+    ctx.moveTo(bx,by);ctx.lineTo(bx-M.fx*MIR_T-ux*MIR_T,by-M.fy*MIR_T-uy*MIR_T);
+  }
+  ctx.stroke();ctx.restore();
+  polyPath(P);ctx.strokeStyle='#93b4e6';ctx.lineWidth=1.2;ctx.lineJoin='miter';ctx.stroke();
+  ctx.beginPath();ctx.moveTo(P[0].x,P[0].y);ctx.lineTo(P[1].x,P[1].y);
+  ctx.strokeStyle='#1d4ed8';ctx.lineWidth=4;ctx.lineCap='butt';ctx.stroke();
+}
+function drawWall(o){
+  const G=wallGeo(o), r={x:-G.w/2,y:-G.h/2,w:G.w,h:G.h};
+  ctx.save();ctx.translate(G.cx,G.cy);ctx.rotate(G.rot);
+  ctx.fillStyle='#d5dce6';ctx.fillRect(r.x,r.y,r.w,r.h);
+  ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();
+  ctx.strokeStyle='#8a97aa';ctx.lineWidth=1.5;ctx.beginPath();
+  for(let k=-r.h;k<r.w;k+=10){ctx.moveTo(r.x+k,r.y+r.h);ctx.lineTo(r.x+k+r.h,r.y);}
+  ctx.stroke();ctx.restore();
+  ctx.strokeStyle='#334155';ctx.lineWidth=2.5;ctx.lineJoin='miter';ctx.strokeRect(r.x,r.y,r.w,r.h);
+  ctx.restore();
+}
+let idSeq=0;
+function ensureIds(){
+  for(const o of objs){if(!o.id)o.id='o'+Date.now().toString(36)+'-'+(idSeq++);}
+  for(const o of objs){if((o.type==='mirror'||o.type==='curved')&&!o.num){const used=new Set(objs.filter(q=>q.num).map(q=>q.num));let n=1;while(used.has(n))n++;o.num=n;}}
+}
+function isMir(o){return o.type==='mirror'||o.type==='curved';}
+function autoLabel(o){
+  if(o.type==='lens'){const Ls=objs.filter(q=>q.type==='lens');return Ls.length>1?'Leča '+(Ls.indexOf(o)+1):'Leča';}
+  if(o.type==='objarrow')return 'P';
+  if(isMir(o)){const cnt=objs.filter(isMir).length;return cnt>1?'Zrcalo '+o.num:'Zrcalo';}
+  if(o.type==='glass'){const m=MATS[o.mat]||MATS.lastni;return m.ime+'  n = '+fmt2(o.n);}
+  if(o.type==='source')return '';
+  return '';
+}
+function labelText(o){return (o.label!=null)?o.label:autoLabel(o);}
+function pointName(o){return o.type==='person'?o.name:(labelText(o)||'Izvir');}
+/* zrcalna slika točke čez ravnino (premico) ravnega zrcala */
+function mirrorImage(P,m){
+  const M=mirrorGeo(m); if(!M) return null;
+  const ux=(m.b.x-m.a.x)/M.l, uy=(m.b.y-m.a.y)/M.l, rx=P.x-m.a.x, ry=P.y-m.a.y;
+  const t=rx*ux+ry*uy, F={x:m.a.x+ux*t,y:m.a.y+uy*t};
+  const front=rx*M.fx+ry*M.fy>0;
+  return {F,I:{x:2*F.x-P.x,y:2*F.y-P.y},t,l:M.l,ux,uy,fx:M.fx,fy:M.fy,front};
+}
+function imageLabel(o,mid){const c=o.imgLbl&&o.imgLbl[mid];return c!=null?c:pointName(o)+'′';}
+/* točka za žarek: "id" (oseba/izvir) ali "id@zrcalo" (zrcalna slika) */
+function ptOf(ref){
+  if(!ref)return null;
+  const [id,mid]=ref.split('@'), o=objs.find(q=>q.id===id);
+  if(!o||(o.type!=='person'&&o.type!=='source'))return null;
+  if(!mid)return {x:o.x,y:o.y,name:pointName(o),virtual:false};
+  const m=objs.find(q=>q.id===mid&&q.type==='mirror');
+  if(!m||!(o.imgOf||[]).includes(mid))return null;
+  const R=mirrorImage(o,m); if(!R||!R.front)return null;
+  return {x:R.I.x,y:R.I.y,name:imageLabel(o,mid),virtual:true,mirror:m};
+}
+function pointAt(px,py){
+  const tol=13/view.z;
+  for(const o of objs){
+    if(o.type!=='person'&&o.type!=='source')continue;
+    for(const mid of (o.imgOf||[])){const P=ptOf(o.id+'@'+mid);if(P&&Math.hypot(px-P.x,py-P.y)<=tol)return {ref:o.id+'@'+mid,P};}
+  }
+  for(const o of objs){
+    if((o.type==='person'||o.type==='source')&&Math.hypot(px-o.x,py-o.y)<=tol+4){const P=ptOf(o.id);if(P)return {ref:o.id,P};}
+  }
+  return null;
+}
+function segInter(p,q,a,b){
+  const rx=q.x-p.x,ry=q.y-p.y,sx=b.x-a.x,sy=b.y-a.y,den=rx*sy-ry*sx;
+  if(Math.abs(den)<1e-9)return null;
+  const t=((a.x-p.x)*sy-(a.y-p.y)*sx)/den,u=((a.x-p.x)*ry-(a.y-p.y)*rx)/den;
+  if(t<0||t>1||u<0||u>1)return null;
+  return {x:p.x+rx*t,y:p.y+ry*t};
+}
+/* ---------- leče (tanka leča, os je pravokotna na lečo) ---------- */
+const PX_CM=20;
+function lensGeo(o){
+  const r=o.rot||0, ax={x:Math.cos(r),y:Math.sin(r)}, n={x:-Math.sin(r),y:Math.cos(r)};
+  return {C:{x:o.x,y:o.y},ax,n,h:o.h,f:o.kind==='div'?-o.f:o.f,
+    top:{x:o.x-n.x*o.h,y:o.y-n.y*o.h},bot:{x:o.x+n.x*o.h,y:o.y+n.y*o.h}};
+}
+function lensOf(ob){
+  let L=ob.lensId&&objs.find(q=>q.id===ob.lensId&&q.type==='lens');
+  if(!L){let best=1e18;for(const q of objs)if(q.type==='lens'){const d=Math.hypot(q.x-ob.x,q.y-ob.y);if(d<best){best=d;L=q;}}}
+  return L||null;
+}
+function objFrame(ob){const L=lensOf(ob);return L?lensGeo(L).n:{x:0,y:1};}
+function objTip(ob){const n=objFrame(ob);return {x:ob.x-n.x*ob.h,y:ob.y-n.y*ob.h};}
+/* slika točke P skozi lečo L (tanka leča) */
+function lensImage(G,P){
+  const u=(P.x-G.C.x)*G.ax.x+(P.y-G.C.y)*G.ax.y, v=(P.x-G.C.x)*G.n.x+(P.y-G.C.y)*G.n.y;
+  const s=u<0?1:-1, a=Math.abs(u);
+  if(a<1e-6) return null;
+  const den=1/G.f-1/a; if(Math.abs(den)<1e-9) return {inf:true,s,a};
+  const b=1/den, ui=s*b, vi=-v*b/a;
+  return {x:G.C.x+G.ax.x*ui+G.n.x*vi,y:G.C.y+G.ax.y*ui+G.n.y*vi,b,a,s,v,vi};
+}
+const lp=(G,u,v)=>({x:G.C.x+G.ax.x*u+G.n.x*v,y:G.C.y+G.ax.y*u+G.n.y*v});
+function farPt(P,d){const l=Math.hypot(d.x,d.y)||1;return {x:P.x+d.x/l*6000,y:P.y+d.y/l*6000};}
+/* trije značilni žarki od vrha predmeta */
+function constructRays(ob){
+  const L=lensOf(ob); if(!L) return null;
+  const G=lensGeo(L), T=objTip(ob), I=lensImage(G,T);
+  const u=(T.x-G.C.x)*G.ax.x+(T.y-G.C.y)*G.ax.y, v=(T.x-G.C.x)*G.n.x+(T.y-G.C.y)*G.n.y;
+  if(Math.abs(u)<2) return null;
+  const s=u<0?1:-1, f=G.f, Fin=lp(G,-s*f,0), Fout=lp(G,s*f,0);
+  const virt=I&&!I.inf&&I.b<0;
+  const rays=[];
+  const mk=(col,pts,vsegs,key)=>({r:{x:T.x,y:T.y,dx:0,dy:0,central:true,col,key},t:{pts,hits:[],vsegs}});
+  /* 1: vzporedno z osjo -> skozi F' (pri razpršilni: kot da prihaja iz F') */
+  {const L1=lp(G,0,v), d={x:Fout.x-L1.x,y:Fout.y-L1.y};
+   let dir=f>0?d:{x:-d.x,y:-d.y};
+   const vs=[]; if(f<0) vs.push({a:L1,b:Fout});
+   if(virt) vs.push({a:L1,b:{x:I.x,y:I.y}});
+   rays.push(mk('#dc2626',[T,L1,farPt(L1,dir)],vs,1));}
+  /* 2: skozi središče -> naravnost */
+  {const d={x:G.C.x-T.x,y:G.C.y-T.y}, vs=[]; if(virt) vs.push({a:G.C,b:{x:I.x,y:I.y}});
+   rays.push(mk('#16a34a',[T,G.C,farPt(G.C,d)],vs,2));}
+  /* 3: skozi F (ali proti F) -> vzporedno z osjo */
+  {const uF=-s*f, du=0-u, dv=0-v; /* premica T->F: parameter do ravnine leče */
+   const Fu=uF, Fv=0, tu=Fu-u, tv=Fv-v;
+   if(Math.abs(tu)>1e-6){
+     const k=(0-u)/tu, h3=v+tv*k, L3=lp(G,0,h3), vs=[];
+     const between=(uF-u)*(0-uF)>0; /* F leži med T in lečo */
+     if(!between){ if(Math.abs(uF)>Math.abs(u)||(uF*u<0)) vs.push({a:L3,b:Fin}); else vs.push({a:Fin,b:T}); }
+     if(virt) vs.push({a:L3,b:{x:I.x,y:I.y}});
+     const dout={x:G.ax.x*s,y:G.ax.y*s};
+     rays.push(mk('#2563eb',[T,L3,farPt(L3,dout)],vs,3));
+   }}
+  return {G,T,I,rays,s,u,v,virt};
+}
+function drawLens(o,pv){
+  const G=lensGeo(o), {top,bot,n,ax}=G;
+  /* optična os */
+  ctx.setLineDash([10,4,2,4]);ctx.strokeStyle='#64748b';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(o.x-ax.x*6000,o.y-ax.y*6000);ctx.lineTo(o.x+ax.x*6000,o.y+ax.y*6000);ctx.stroke();ctx.setLineDash([]);
+  /* leča */
+  ctx.strokeStyle='#7c3aed';ctx.lineWidth=3;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(top.x,top.y);ctx.lineTo(bot.x,bot.y);ctx.stroke();
+  const head=(P,dir)=>{const a=Math.atan2(dir.y,dir.x);ctx.save();ctx.translate(P.x,P.y);ctx.rotate(a);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-11,-7);ctx.moveTo(0,0);ctx.lineTo(-11,7);ctx.stroke();ctx.restore();};
+  ctx.lineWidth=2.5;
+  if(o.kind==='div'){head(top,{x:n.x,y:n.y});head(bot,{x:-n.x,y:-n.y});}
+  else{head(top,{x:-n.x,y:-n.y});head(bot,{x:n.x,y:n.y});}
+  /* gorišči */
+  const pts=[[1,'F′'],[-1,'F']];
+  const f=o.f;
+  ctx.font='600 13px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
+  for(const [k,nm] of pts){
+    for(const m of [...(o.showF!==false||opts.showHid?[1]:[]),...(o.show2F?[2]:[])]){
+      const sg=(o.kind==='div'?-k:k);
+      const P={x:o.x+ax.x*f*m*sg,y:o.y+ax.y*f*m*sg};
+      ctx.beginPath();ctx.arc(P.x,P.y,m===1?4:3,0,TAU);ctx.fillStyle='#7c3aed';ctx.fill();
+      haloText((m===2?'2':'')+nm,P.x+n.x*14,P.y+n.y*14,'#6d28d9');
+    }
+  }
+  const lt=labelText(o);
+  if(lt){ctx.font='600 13px system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';dragLabel(lt,top.x+ax.x*12+n.x*8,top.y+ax.y*12+n.y*8,'#6d28d9',o,'name');}
+}
+function arrowLine(A,B,col,dashed,w){
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=w||3;ctx.setLineDash(dashed?[6,4]:[]);
+  ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);ctx.stroke();ctx.setLineDash([]);
+  const a=Math.atan2(B.y-A.y,B.x-A.x);ctx.save();ctx.translate(B.x,B.y);ctx.rotate(a);
+  ctx.beginPath();ctx.moveTo(2,0);ctx.lineTo(-11,-6);ctx.lineTo(-11,6);ctx.closePath();
+  if(dashed){ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=1.8;ctx.stroke();}else ctx.fill();
+  ctx.restore();
+}
+function drawObjArrows(pv){
+  for(const o of objs){
+    if(o.type!=='objarrow')continue;
+    const T=objTip(o);
+    if(o===sel&&!pv){ctx.strokeStyle='rgba(37,99,235,.22)';ctx.lineWidth=14;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(T.x,T.y);ctx.stroke();}
+    const showO=o.showObj!==false||opts.showHid;
+    if(showO)arrowLine({x:o.x,y:o.y},T,'#0f172a',false,3);
+    const lt=labelText(o);
+    ctx.font='600 14px system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
+    if(lt&&showO)dragLabel(lt,T.x+10,T.y,'#0f172a',o,'name',{x:T.x,y:T.y});
+    const C=o._con;
+    if(C&&(o.showImg!==false||opts.showHid)&&C.I&&!C.I.inf){
+      const Ib=lensImage(C.G,{x:o.x,y:o.y});
+      if(Ib&&!Ib.inf){
+        arrowLine(Ib,C.I,'#9333ea',C.virt,3);
+        const it=o.imgName!=null?o.imgName:(lt?lt+'′':'S');
+        if(it)dragLabel(it,C.I.x+10,C.I.y,'#7e22ce',o,'img',{x:C.I.x,y:C.I.y});
+      }
+    }
+  }
+}
+function drawImages(pv){
+  for(const o of objs){
+    if((o.type!=='person'&&o.type!=='source')||!o.imgOf||!o.imgOf.length)continue;
+    if(o.type==='source'&&srcHidden(o))continue;
+    for(const mid of o.imgOf){
+      const m=objs.find(q=>q.id===mid&&q.type==='mirror'); if(!m) continue;
+      const R=mirrorImage(o,m); if(!R||!R.front) continue;
+      const col=o.type==='person'?'#059669':'#a16207';
+      ctx.setLineDash([6,5]);ctx.lineWidth=1.4;ctx.strokeStyle=col;
+      ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(R.I.x,R.I.y);ctx.stroke();
+      /* podaljšek ravnine zrcala, če pravokotnica pade izven zrcala */
+      if(R.t<0||R.t>R.l){
+        const e=R.t<0?m.a:m.b, ex=R.F.x+R.ux*(R.t<0?-12:12), ey=R.F.y+R.uy*(R.t<0?-12:12);
+        ctx.strokeStyle='#1d4ed8';ctx.lineWidth=1.3;ctx.setLineDash([3,4]);
+        ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(ex,ey);ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      /* oznaka pravega kota */
+      const q=9, sx=R.t<=R.l/2?1:-1;
+      ctx.strokeStyle='#475569';ctx.lineWidth=1.1;ctx.beginPath();
+      ctx.moveTo(R.F.x+R.fx*q,R.F.y+R.fy*q);ctx.lineTo(R.F.x+R.fx*q+R.ux*q*sx,R.F.y+R.fy*q+R.uy*q*sx);ctx.lineTo(R.F.x+R.ux*q*sx,R.F.y+R.uy*q*sx);ctx.stroke();
+      /* slika točke */
+      ctx.beginPath();ctx.arc(R.I.x,R.I.y,o.type==='person'?6:8,0,TAU);ctx.fillStyle='#fff';ctx.fill();
+      ctx.setLineDash([3,2]);ctx.lineWidth=1.8;ctx.strokeStyle=col;ctx.stroke();ctx.setLineDash([]);
+      ctx.font='600 14px system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+      const lk='img:'+mid, custom=o.imgLbl&&o.imgLbl[mid];
+      dragLabel(imageLabel(o,mid),R.I.x+11,R.I.y-10,o.type==='person'?'#065f46':'#854d0e',o,lk,{x:R.I.x,y:R.I.y});
+    }
+  }
+}
+function drawMirrorLabel(o){
+  const t=labelText(o); if(!t) return;
+  let x,y;
+  if(o.type==='mirror'){const M=mirrorGeo(o);if(!M)return;x=(o.a.x+o.b.x)/2-M.fx*(MIR_T+14);y=(o.a.y+o.b.y)/2-M.fy*(MIR_T+14);}
+  else{const A=arcInfo(o);if(!A)return;const dx=A.m.x-A.mx,dy=A.m.y-A.my,L=Math.hypot(dx,dy)||1;x=A.m.x+dx/L*22;y=A.m.y+dy/L*22;}
+  ctx.font='600 13px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  dragLabel(t,x,y,'#1d4ed8',o,'name');
+}
+function drawGlass(o){
+  const P=glassPoly(o), m=MATS[o.mat]||MATS.lastni;
+  polyPath(P);ctx.fillStyle=m.fill;ctx.fill();
+  ctx.strokeStyle='#0369a1';ctx.lineWidth=1.8;ctx.lineJoin='round';ctx.stroke();
+  let cx=0,cy=0;for(const p of P){cx+=p.x;cy+=p.y;}cx/=P.length;cy/=P.length;
+  if(o.shape==='semi'){const G=wallGeo(o),q=G.to(G.cx,G.y1-G.h*0.35);cx=q.x;cy=q.y;}
+  ctx.font='12px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#0c4a6e';
+  const lt=labelText(o); if(lt) dragLabel(lt,cx,cy,'#0c4a6e',o,'n');
+}
+function drawShape(o,style){
+  ctx.beginPath();
+  if(o.type==='lens'){const G=lensGeo(o);ctx.moveTo(G.top.x,G.top.y);ctx.lineTo(G.bot.x,G.bot.y);}
+  else if(o.type==='wall'){
+    const P=wallGeo(o).P;ctx.moveTo(P[0].x,P[0].y);for(let i=1;i<4;i++)ctx.lineTo(P[i].x,P[i].y);ctx.closePath();
+  }else if(o.type==='glass'){
+    const P=glassPoly(o);ctx.moveTo(P[0].x,P[0].y);for(let i=1;i<P.length;i++)ctx.lineTo(P[i].x,P[i].y);ctx.closePath();
+  }else if(o.type==='mirror'){
+    const M=mirrorGeo(o); if(!M) return;
+    ctx.moveTo(M.P[0].x,M.P[0].y);for(let i=1;i<4;i++)ctx.lineTo(M.P[i].x,M.P[i].y);ctx.closePath();
+  }else if(o.type==='curved'){
+    const A=arcInfo(o); if(!A) return;
+    ctx.arc(A.cx,A.cy,A.R,A.aA,A.aB,!A.inc);
+  }else{ctx.moveTo(o.a.x,o.a.y);ctx.lineTo(o.b.x,o.b.y);}
+  ctx.lineCap='round';ctx.lineJoin='round';
+  for(const s of style){ctx.strokeStyle=s.c;ctx.lineWidth=s.w;ctx.setLineDash(s.d||[]);ctx.stroke();}
+  ctx.setLineDash([]);
+}
+function arcMark(x,y,r,a0,a1,col){
+  let d=a1-a0; d=Math.atan2(Math.sin(d),Math.cos(d));
+  ctx.beginPath();ctx.arc(x,y,r,a0,a0+d,d<0);
+  ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke();
+  return a0+d/2;
+}
+let labelBoxes=[], lblDrag=null;
+function offOf(owner,key){return (owner.lbl&&owner.lbl[key])||{x:0,y:0};}
+/* napis, ki ga lahko premikaš: zapomni si zamik in območje za klik */
+function dragLabel(t,x,y,col,owner,key,anchor){
+  const o=offOf(owner,key), X=x+o.x, Y=y+o.y;
+  if(anchor&&(Math.abs(o.x)+Math.abs(o.y)>25)){
+    ctx.setLineDash([2,3]);ctx.strokeStyle=col;ctx.globalAlpha=.6;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(anchor.x,anchor.y);ctx.lineTo(X,Y);ctx.stroke();
+    ctx.setLineDash([]);ctx.globalAlpha=1;
+  }
+  haloText(t,X,Y,col);
+  const m=ctx.measureText(t), w=m.width, h=16;
+  const al=ctx.textAlign, bl=ctx.textBaseline;
+  const x0=al==='center'?X-w/2:(al==='right'||al==='end'?X-w:X);
+  const y0=bl==='middle'?Y-h/2:(bl==='top'?Y:Y-h+3);
+  labelBoxes.push({x0:x0-3,y0:y0-3,x1:x0+w+3,y1:y0+h+3,owner,key});
+}
+function labelAt(px,py){
+  for(let i=labelBoxes.length-1;i>=0;i--){const b=labelBoxes[i];if(px>=b.x0&&px<=b.x1&&py>=b.y0&&py<=b.y1)return b;}
+  return null;
+}
+function haloText(t,x,y,col){
+  ctx.lineWidth=4;ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineJoin='round';ctx.strokeText(t,x,y);
+  ctx.fillStyle=col;ctx.fillText(t,x,y);
+}
+const GREEK='αβγδεζηθικλμνξπρστυφχψω';
+function greek(i){const n=GREEK.length;return GREEK[i%n]+(i>=n?['','₁','₂','₃','₄','₅'][Math.min(5,Math.floor(i/n))]:'');}
+const RAY='#dc2626', A_COL='#0284c7', B_COL='#db2777';
+let lastResults=[];
+const isHid=(s,key)=>!opts.showHid&&!!(s.hid&&s.hid[key]);
+/* izvir je skrit, ko so skriti prvi odseki vseh njegovih žarkov */
+function srcHidden(s){if(opts.showHid||!s.hid)return false;const n=sourceRays(s).length;for(let k=0;k<n;k++)if(!s.hid['r:'+k+':0'])return false;return true;}
+function virtSegs(t){if(t.vsegs)return t.vsegs;return t.hits.slice(0,8).map(h=>({a:{x:h.x,y:h.y},b:{x:h.x+h.din[0]*6000,y:h.y+h.din[1]*6000}}));}
+function segAt(px,py){
+  const tol=7/view.z;
+  for(const {s,traces} of lastResults){
+    for(let k=0;k<traces.length;k++){
+      const t=traces[k].t;
+      for(let i=0;i<t.pts.length-1;i++){
+        const key='r:'+k+':'+i;
+        if(!isHid(s,key)&&segDist(px,py,t.pts[i],t.pts[i+1])<=tol)return {s,key};
+      }
+      if(s.virt||t.vsegs){
+        const V=virtSegs(t);
+        for(let j=0;j<V.length;j++){
+          const key='v:'+k+':'+j;
+          if(!isHid(s,key)&&segDist(px,py,V[j].a,V[j].b)<=tol)return {s,key};
+        }
+      }
+    }
+  }
+  return null;
+}
+function rayAt(px,py){const r=segAt(px,py);return r?r.s:null;}
+function draw(){
+  const pv=opts.print;
+  labelBoxes=[];
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H); // prozorno ozadje (bela podlaga strani)
+  ctx.setTransform(dpr*view.z,0,0,dpr*view.z,dpr*view.x,dpr*view.y);
+  if(!pv){
+    const gs=GRID*(view.z<0.5?4:view.z<0.9?2:1), z=view.z;
+    const x0=Math.floor(-view.x/z/gs)*gs, x1=(W-view.x)/z, y0=Math.floor(-view.y/z/gs)*gs, y1=(H-view.y)/z;
+    ctx.fillStyle='rgba(100,116,139,.3)';
+    for(let x=x0;x<x1;x+=gs)for(let y=y0;y<y1;y+=gs)ctx.fillRect(x-.75/z,y-.75/z,1.5/z,1.5/z);
+  }
+
+  ensureIds();
+  /* predmeti */
+  for(const o of objs){
+    if(o.type==='source'||o.type==='person'||o.type==='text'||o.type==='link') continue;
+    if(o===sel&&!pv&&o.type!=='objarrow') drawShape(o,[{c:'rgba(37,99,235,.22)',w:16}]);
+    if(o.type==='wall') drawWall(o);
+    else if(o.type==='glass') drawGlass(o);
+    else if(o.type==='mirror') drawMirror(o);
+    else if(o.type==='lens') {drawLens(o,pv);continue;}
+    else if(o.type==='objarrow') continue;
+    else drawShape(o,[{c:'#bfd4f6',w:8},{c:'#1d4ed8',w:3.5}]);
+    if(isMir(o)) drawMirrorLabel(o);
+  }
+
+  /* žarki */
+  const results=[];
+  for(const s of objs){
+    if(s.type==='objarrow'){
+      const C=constructRays(s); s._con=C;
+      if(!C) continue;
+      const on=s.rays||[1,2,3];
+      const traces=C.rays.filter(x=>on.includes(x.r.key));
+      results.push({s,traces});
+      traces.forEach(({r,t},k)=>{
+        ctx.strokeStyle=r.col;ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();
+        for(let i=0;i<t.pts.length-1;i++){if(isHid(s,'r:'+k+':'+i))continue;ctx.moveTo(t.pts[i].x,t.pts[i].y);ctx.lineTo(t.pts[i+1].x,t.pts[i+1].y);}
+        ctx.stroke();
+        ctx.fillStyle=r.col;
+        for(let i=0;i<t.pts.length-1;i++){
+          if(isHid(s,'r:'+k+':'+i))continue;
+          const p=t.pts[i],q=t.pts[i+1],Lx=Math.hypot(q.x-p.x,q.y-p.y); if(Lx<60)continue;
+          const t0=Lx<2000?Lx/2:160, mx=p.x+(q.x-p.x)/Lx*t0, my=p.y+(q.y-p.y)/Lx*t0;
+          ctx.save();ctx.translate(mx,my);ctx.rotate(Math.atan2(q.y-p.y,q.x-p.x));ctx.beginPath();ctx.moveTo(7,0);ctx.lineTo(-5,-5);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();ctx.restore();
+        }
+      });
+      continue;
+    }
+    if(s.type!=='source'&&s.type!=='link') continue;
+    let traces;
+    if(s.type==='link'){
+      const A=ptOf(s.from), B=ptOf(s.to);
+      if(!A||!B) continue;
+      const D=Math.hypot(B.x-A.x,B.y-A.y); if(D<2) continue;
+      const dx=(B.x-A.x)/D, dy=(B.y-A.y)/D, r={x:A.x,y:A.y,dx,dy,central:true};
+      const vs=[]; let t, start=A;
+      if(A.virtual){
+        const P=segInter(A,B,A.mirror.a,A.mirror.b);
+        if(P){vs.push({a:{x:A.x,y:A.y},b:P});start=P;}
+        else start=null;
+      }
+      if(!start||(A.virtual&&B.virtual)){
+        /* ves žarek navidezen */
+        t={pts:[{x:A.x,y:A.y},{x:A.x,y:A.y}],hits:[],vsegs:[{a:{x:A.x,y:A.y},b:{x:B.x,y:B.y}}]};
+        t.endArrow={x:B.x,y:B.y,dx,dy,key:'v:0:0',dashed:true};
+      }else{
+        const D2=Math.hypot(B.x-start.x,B.y-start.y);
+        t=trace(start.x,start.y,dx,dy);
+        if(Math.hypot(t.pts[1].x-start.x,t.pts[1].y-start.y)>=D2-0.5){
+          t.pts=[{x:start.x,y:start.y},{x:B.x,y:B.y}];t.hits=[];t.vsegs=vs;
+          t.endArrow={x:B.x,y:B.y,dx,dy,key:'r:0:0'};
+        }else{
+          const h=t.pts[1];vs.push({a:{x:h.x,y:h.y},b:{x:B.x,y:B.y}});t.vsegs=vs;
+          t.endArrow={x:B.x,y:B.y,dx,dy,key:'v:0:'+(vs.length-1),dashed:true};
+        }
+        if(!t.vsegs.length)delete t.vsegs;
+      }
+      traces=[{r,t}];
+    }else traces=sourceRays(s).map(r=>({r,t:trace(r.x,r.y,r.dx,r.dy,r.lam)}));
+    results.push({s,traces});
+    /* bela svetloba: odseki, kjer vse barve še potujejo skupaj, so en sivo-črn »bel« žarek */
+    const white=s.mode==='white', common=[];
+    if(white){
+      const t0=traces[0].t, kc=traces.findIndex(x=>x.r.central);
+      for(let i=0;i<t0.pts.length-1;i++){
+        common[i]=traces.every(({t})=>t.pts.length>i+1&&Math.hypot(t.pts[i].x-t0.pts[i].x,t.pts[i].y-t0.pts[i].y)<0.5&&Math.hypot(t.pts[i+1].x-t0.pts[i+1].x,t.pts[i+1].y-t0.pts[i+1].y)<0.5);
+        if(!common[i])break;
+      }
+      results[results.length-1].common=common;
+      ctx.strokeStyle='#334155';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();
+      common.forEach((cm,i)=>{if(cm&&!isHid(s,'r:'+kc+':'+i)){ctx.moveTo(t0.pts[i].x,t0.pts[i].y);ctx.lineTo(t0.pts[i+1].x,t0.pts[i+1].y);}});
+      ctx.stroke();
+    }
+    traces.forEach(({r,t},k)=>{
+      ctx.lineJoin='round';ctx.lineCap='round';
+      const col=r.col||(r.central?RAY:'rgba(220,38,38,.75)');
+      ctx.strokeStyle=col;
+      ctx.lineWidth=r.col?1.8:(r.central?2.3:1.5);
+      ctx.beginPath();
+      for(let i=0;i<t.pts.length-1;i++){
+        if(isHid(s,'r:'+k+':'+i)||common[i])continue;
+        ctx.moveTo(t.pts[i].x,t.pts[i].y);ctx.lineTo(t.pts[i+1].x,t.pts[i+1].y);
+      }
+      ctx.stroke();
+      ctx.fillStyle=white&&!r.central?col:(white?'#334155':RAY);
+      for(let i=0;i<t.pts.length-1;i++){
+        if(isHid(s,'r:'+k+':'+i))continue;
+        if(common[i]&&!r.central)continue;
+        if(white&&!common[i]&&!r.central)continue;
+        if(white&&!common[i])ctx.fillStyle=col;
+        const p=t.pts[i],q=t.pts[i+1],L=Math.hypot(q.x-p.x,q.y-p.y);
+        if(L<90||(!r.central&&L<140)) continue;
+        const t0=L<2000?L/2:200;
+        const mx=p.x+(q.x-p.x)/L*t0, my=p.y+(q.y-p.y)/L*t0, a=Math.atan2(q.y-p.y,q.x-p.x);
+        ctx.save();ctx.translate(mx,my);ctx.rotate(a);
+        ctx.beginPath();ctx.moveTo(7,0);ctx.lineTo(-5,-5);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();
+        ctx.restore();
+      }
+    });
+  }
+
+  /* navidezni žarki: ravno naprej skozi oviro, zrcalo ali prozorni element */
+  for(const {s,traces} of results){
+    for(const {t} of traces){
+      const E=t.endArrow; if(!E||isHid(s,E.key)) continue;
+      ctx.save();ctx.translate(E.x-E.dx*7,E.y-E.dy*7);ctx.rotate(Math.atan2(E.dy,E.dx));
+      ctx.beginPath();ctx.moveTo(7,0);ctx.lineTo(-7,-6);ctx.lineTo(-7,6);ctx.closePath();
+      ctx.fillStyle=E.dashed?'rgba(220,38,38,.6)':RAY;ctx.fill();ctx.restore();
+    }
+    if(!s.virt&&!traces.some(x=>x.t.vsegs))continue;
+    ctx.setLineDash([9,7]);ctx.lineWidth=1.6;ctx.strokeStyle='rgba(220,38,38,.55)';ctx.lineCap='butt';
+    traces.forEach(({r,t},k)=>virtSegs(t).forEach((v,j)=>{
+      if(isHid(s,'v:'+k+':'+j))return;
+      ctx.strokeStyle=r.col&&s.type==='objarrow'?r.col+'aa':'rgba(220,38,38,.55)';
+      ctx.beginPath();ctx.moveTo(v.a.x,v.a.y);ctx.lineTo(v.b.x,v.b.y);ctx.stroke();
+    }));
+    ctx.setLineDash([]);
+  }
+  lastResults=results;
+
+  /* zaporedne oznake kotov (α, β, γ, δ …) – vsak viden kot dobi svojo črko */
+  {
+    let idx=0;
+    for(const {s:src,traces} of results){
+      const k=traces.findIndex(x=>x.r.central); if(k<0) continue;
+      traces[k].t.hits.forEach((h,i)=>{
+        h.la=h.lb=null;
+        if(h.kind==='wall'||h.kind==='lens'||i>=8) return;
+        if(!isHid(src,'r:'+k+':'+i)) h.la=greek(idx++);
+        if(!isHid(src,'r:'+k+':'+(i+1))) h.lb=greek(idx++);
+      });
+    }
+  }
+
+  /* pravokotnice in koti (samo osrednji žarek); skrijejo se skupaj s skritimi odseki */
+  if(opts.angles){
+    for(const {s:src,traces} of results){
+      const k=traces.findIndex(x=>x.r.central); if(k<0) continue;
+      const c=traces[k];
+      c.t.hits.slice(0,8).forEach((h,i)=>{
+        if(h.kind==='wall'||h.kind==='lens') return;
+        const showA=!isHid(src,'r:'+k+':'+i), showB=!isHid(src,'r:'+k+':'+(i+1));
+        if(!showA&&!showB) return;
+        const {x,y,nx,ny}=h, isR=h.ref==='refr';
+        ctx.setLineDash([5,5]);ctx.strokeStyle='#475569';ctx.lineWidth=1.2;
+        ctx.beginPath();ctx.moveTo(x-nx*(isR?78:22),y-ny*(isR?78:22));ctx.lineTo(x+nx*78,y+ny*78);ctx.stroke();ctx.setLineDash([]);
+        const tn=Math.atan2(ny,nx), tb=Math.atan2(-ny,-nx), ti=Math.atan2(-h.din[1],-h.din[0]), to=Math.atan2(h.dout[1],h.dout[0]);
+        const sg=isR?-1:1;
+        const al=Math.acos(clamp(nx*-h.din[0]+ny*-h.din[1],-1,1))*180/Math.PI;
+        const be=Math.acos(clamp(sg*(nx*h.dout[0]+ny*h.dout[1]),-1,1))*180/Math.PI;
+        ctx.font='600 13px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+        if(showA){
+          const mi=arcMark(x,y,34,tn,ti,A_COL);
+          dragLabel(opts.hide?h.la:h.la+' = '+Math.round(al)+'°',x+Math.cos(mi)*58,y+Math.sin(mi)*58,A_COL,src,'a:'+k+':'+i,{x:x+Math.cos(mi)*34,y:y+Math.sin(mi)*34});
+        }
+        if(showB){
+          const mo=arcMark(x,y,34,isR?tb:tn,to,B_COL);
+          dragLabel(opts.hide?h.lb:h.lb+' = '+Math.round(be)+'°',x+Math.cos(mo)*58,y+Math.sin(mo)*58,B_COL,src,'b:'+k+':'+i,{x:x+Math.cos(mo)*34,y:y+Math.sin(mo)*34});
+        }
+      });
+    }
+  }
+
+  /* predmeti in slike pri lečah */
+  drawObjArrows(pv);
+
+  /* zrcalne slike točk */
+  drawImages(pv);
+  if(linkMode&&linkMode.from){const P=ptOf(linkMode.from);if(P){ctx.beginPath();ctx.arc(P.x,P.y,15,0,TAU);ctx.fillStyle='rgba(220,38,38,.25)';ctx.fill();}}
+
+  /* izviri */
+  for(const o of objs){
+    if(o.type!=='source'||srcHidden(o)) continue;
+    if(o===sel&&!pv){ctx.beginPath();ctx.arc(o.x,o.y,19,0,TAU);ctx.fillStyle='rgba(37,99,235,.18)';ctx.fill();}
+    ctx.beginPath();ctx.arc(o.x,o.y,9,0,TAU);ctx.fillStyle='#facc15';ctx.fill();
+    ctx.lineWidth=2;ctx.strokeStyle='#a16207';ctx.stroke();
+    const sl=labelText(o); if(sl){ctx.font='600 14px system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';dragLabel(sl,o.x+13,o.y-12,'#854d0e',o,'name',{x:o.x,y:o.y});}
+  }
+
+  /* napisi */
+  for(const o of objs){
+    if(o.type!=='text')continue;
+    const lines=(o.text||' ').split('\n'), fs=o.size, lh=fs*1.25;
+    ctx.font=(o.bold?'700 ':'400 ')+fs+'px system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='top';
+    let w=0;for(const L of lines)w=Math.max(w,ctx.measureText(L).width);
+    o._box={x0:o.x-4,y0:o.y-4,x1:o.x+Math.max(w,10)+4,y1:o.y+lines.length*lh+4};
+    if(o===sel&&!pv){
+      ctx.setLineDash([4/view.z,3/view.z]);ctx.strokeStyle='#2563eb';ctx.lineWidth=1.2/view.z;
+      ctx.strokeRect(o._box.x0,o._box.y0,o._box.x1-o._box.x0,o._box.y1-o._box.y0);ctx.setLineDash([]);
+    }
+    lines.forEach((L,i)=>haloText(L,o.x,o.y+i*lh,o.color));
+  }
+
+  /* osebe */
+  for(const o of objs){
+    if(o.type!=='person')continue;
+    if((o===sel||(linkMode&&linkMode.from===o.id))&&!pv){ctx.beginPath();ctx.arc(o.x,o.y,15,0,TAU);ctx.fillStyle=linkMode&&linkMode.from===o.id?'rgba(220,38,38,.25)':'rgba(37,99,235,.18)';ctx.fill();}
+    ctx.beginPath();ctx.arc(o.x,o.y,6,0,TAU);ctx.fillStyle='#059669';ctx.fill();
+    ctx.lineWidth=1.5;ctx.strokeStyle='#064e3b';ctx.stroke();
+    ctx.font='600 14px system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+    dragLabel(o.name,o.x+11,o.y-10,'#065f46',o,'name',{x:o.x,y:o.y});
+  }
+
+  /* ročice */
+  if(!pv){
+    const Z=view.z;
+    for(const o of objs){
+      for(const h of handlesOf(o)){
+        if(h.part==='rot'){
+          ctx.beginPath();ctx.moveTo(h.ax,h.ay);ctx.lineTo(h.x,h.y);
+          ctx.strokeStyle='rgba(37,99,235,.8)';ctx.lineWidth=1.5/Z;ctx.setLineDash([4/Z,4/Z]);ctx.stroke();ctx.setLineDash([]);
+          ctx.beginPath();ctx.arc(h.x,h.y,12/Z,0,TAU);ctx.fillStyle='#2563eb';ctx.fill();
+          ctx.lineWidth=2/Z;ctx.strokeStyle='#fff';ctx.stroke();
+          const r=5.5/Z, A1=4.4;
+          ctx.beginPath();ctx.arc(h.x,h.y,r,-0.5,A1);ctx.lineWidth=1.9/Z;ctx.stroke();
+          const ex=h.x+Math.cos(A1)*r, ey=h.y+Math.sin(A1)*r, tx=-Math.sin(A1), ty=Math.cos(A1), rx=Math.cos(A1), ry=Math.sin(A1);
+          ctx.beginPath();ctx.moveTo(ex+tx*5/Z,ey+ty*5/Z);ctx.lineTo(ex+rx*3.6/Z,ey+ry*3.6/Z);ctx.lineTo(ex-rx*3.6/Z,ey-ry*3.6/Z);ctx.closePath();
+          ctx.fillStyle='#fff';ctx.fill();
+          continue;
+        }
+        const isSel=o===sel;
+        ctx.beginPath();ctx.arc(h.x,h.y,(h.part==="dir"?8:(isSel?7:5))/Z,0,TAU);
+        ctx.fillStyle=h.part==='dir'?'rgba(250,204,21,.3)':'#fff';ctx.fill();
+        ctx.lineWidth=2/Z;ctx.strokeStyle=h.part==='m'?'#f59e0b':(h.part==='dir'?'#ca8a04':'#2563eb');ctx.stroke();
+      }
+    }
+  }
+  updateReadout(results);
+  scheduleSave();
+}
+
+function updateReadout(results){
+  const el=$('readout');
+  if(!results.length){el.innerHTML='<span class="muted">Dodaj izvir svetlobe in zrcalo.</span>';return;}
+  let html='';
+  results.forEach((r,i)=>{
+    if(r.s.type==='objarrow'){
+      const C=r.s._con, cm=v=>fmt(v/PX_CM)+' cm';
+      html+='<div><b>Preslikava z lečo – '+esc(labelText(r.s)||'predmet')+'</b><ul>';
+      if(C){
+        const f=C.G.f, I=C.I;
+        html+='<li>goriščna razdalja f = '+cm(Math.abs(f))+(f<0?' (razpršilna leča)':' (zbiralna leča)')+'</li>';
+        html+='<li>razdalja predmeta a = '+cm(Math.abs(C.u))+', velikost predmeta = '+cm(Math.abs(r.s.h))+'</li>';
+        if(!I||I.inf) html+='<li>Predmet je v gorišču: žarki so po leči vzporedni, slike ni (je v neskončnosti).</li>';
+        else{
+          const M=-I.b/I.a, hs=Math.abs(r.s.h*M);
+          html+='<li>razdalja slike b = '+cm(Math.abs(I.b))+', velikost slike = '+cm(hs)+'</li>';
+          html+='<li>povečava = '+fmt(Math.abs(M)).replace(/,0$/,'')+'×</li>';
+          html+='<li><b>Slika je '+(I.b>0?'realna':'navidezna')+', '+(M<0?'obrnjena':'pokončna')+', '+(Math.abs(M)>1.001?'povečana':Math.abs(M)<0.999?'pomanjšana':'enako velika')+'.</b></li>';
+        }
+      }else html+='<li class="muted">Dodaj lečo in postavi predmet ob njeno os.</li>';
+      html+='</ul></div>';return;
+    }
+    const c=r.traces.find(x=>x.r.central); if(!c) return;
+    const A0=r.s.type==='link'?ptOf(r.s.from):null, B0=r.s.type==='link'?ptOf(r.s.to):null;
+    if(r.s.type==='link'){html+='<div><b>Žarek '+esc(A0.name)+' → '+esc(B0.name)+'</b><ul>';}
+    else html+='<div><b>Izvir '+(i+1)+'</b>'+(r.s.type!=='link'&&r.s.mode!=='single'?' <span class="muted">(osrednji žarek)</span>':'')+'<ul>';
+    const hs=c.t.hits;
+    if(!hs.length) html+='<li class="muted">Žarek ne zadene nobene površine.</li>';
+    let n=0;
+    for(const h of hs){
+      if(h.kind==='lens'){html+='<li>Žarek gre skozi lečo.</li>';continue;}
+      if(h.kind==='wall'){html+='<li>Žarek se ustavi (neodbojna površina).</li>';continue;}
+      n++;
+      const isR=h.ref==='refr';
+      const al=Math.acos(clamp(h.nx*-h.din[0]+h.ny*-h.din[1],-1,1))*180/Math.PI;
+      const be=Math.acos(clamp((isR?-1:1)*(h.nx*h.dout[0]+h.ny*h.dout[1]),-1,1))*180/Math.PI;
+      if(n>8){ if(n===9) html+='<li class="muted">…</li>'; continue; }
+      let lbl;
+      if(h.kind==='glass'){
+        const nm=(MATS[h.mat]||MATS.lastni).ime;
+        lbl=h.ref==='tir'?'popolni odboj ('+nm+')':'lom: '+(h.enter?'zrak → '+nm:nm+' → zrak');
+      }else lbl='odboj ('+KIND_SL[h.kind]+')';
+      const A=h.la, B=h.lb;
+      html+='<li>'+n+'. '+lbl+'<br>'
+        +(A?'<span class="a">'+A+' = '+(opts.hide?'?':fmt(al)+'°')+'</span>':'<span class="muted">vpadni kot skrit</span>')+' &nbsp; '
+        +(B?'<span class="b">'+B+' = '+(opts.hide?'?':fmt(be)+'°')+'</span>':'<span class="muted">'+(isR?'lomni':'odbojni')+' kot skrit</span>');
+      if(isR&&!opts.hide&&A&&B){
+        const l=h.n1*Math.sin(al*Math.PI/180), r=h.n2*Math.sin(be*Math.PI/180);
+        html+='<br><span class="muted">n₁ = '+fmt2(h.n1)+', n₂ = '+fmt2(h.n2)+' · n₁·sin '+A+' = '+fmt2(l)+' = n₂·sin '+B+' = '+fmt2(r)+'</span>';
+      }
+      html+='</li>';
+    }
+    if(c.t.limited) html+='<li class="muted">Prikaz prekinjen po '+MAXB+' odbojih oz. lomih.</li>';
+    html+='</ul></div>';
+  });
+  el.innerHTML=html;
+}
+
+/* ---------- interakcija ---------- */
+function posS(e){const r=cv.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+function toWorld(sx,sy){return {x:(sx-view.x)/view.z,y:(sy-view.y)/view.z};}
+function pos(e){const q=posS(e);return toWorld(q.x,q.y);}
+function updateZoomLabel(){$('zoomLbl').textContent=Math.round(view.z*100)+' %';}
+function setZoom(nz,sx,sy){
+  nz=clamp(nz,0.25,5);
+  const w=toWorld(sx,sy);
+  view.z=nz;view.x=sx-w.x*nz;view.y=sy-w.y*nz;
+  updateZoomLabel();draw();
+}
+function resetView(){view.z=1;view.x=0;view.y=0;updateZoomLabel();}
+function snapshot(o){return JSON.parse(JSON.stringify(o));}
+
+function hitTest(px,py){
+  const Z=view.z;
+  const order=[...objs].reverse();
+  if(sel){const i=order.indexOf(sel);if(i>=0){order.splice(i,1);order.unshift(sel);}}
+  for(const o of order)for(const h of handlesOf(o))if(Math.hypot(px-h.x,py-h.y)<=(h.part==='dir'?17:13)/Z)return {obj:o,part:h.part};
+  for(const o of order){
+    if(o.type==='link')continue;
+    if(o.type==='source'&&srcHidden(o))continue;
+    if(o.type==='lens'){const G=lensGeo(o);if(segDist(px,py,G.top,G.bot)<=10/Z)return {obj:o,part:'body'};continue;}
+    if(o.type==='objarrow'){if(segDist(px,py,{x:o.x,y:o.y},objTip(o))<=9/Z)return {obj:o,part:'body'};continue;}
+    if(o.type==='text'){const b=o._box;if(b&&px>=b.x0&&px<=b.x1&&py>=b.y0&&py<=b.y1)return {obj:o,part:'body'};continue;}
+    if(o.type==='source'||o.type==='person'){if(Math.hypot(px-o.x,py-o.y)<=(o.type==='person'?14:18)/Z)return {obj:o,part:'body'};}
+    else if(o.type==='curved'){
+      const A=arcInfo(o);
+      if(A&&Math.abs(Math.hypot(px-A.cx,py-A.cy)-A.R)<=10/Z&&onArc(A,px,py))return {obj:o,part:'body'};
+    }else if(o.type==='wall'||o.type==='glass'){
+      const G=wallGeo(o), dx=px-G.cx, dy=py-G.cy;
+      const lx=dx*G.c+dy*G.s, ly=-dx*G.s+dy*G.c, m=6/Z;
+      if(Math.abs(lx)<=G.w/2+m&&Math.abs(ly)<=G.h/2+m)return {obj:o,part:'body'};
+    }else if(o.type==='mirror'){
+      const M=mirrorGeo(o);
+      if(M){
+        const ux=(o.b.x-o.a.x)/M.l, uy=(o.b.y-o.a.y)/M.l, rx=px-o.a.x, ry=py-o.a.y, m=6/Z;
+        const u=rx*ux+ry*uy, v=-(rx*M.fx+ry*M.fy); // v>0 = v zrcalu
+        if(u>=-m&&u<=M.l+m&&v>=-m-2/Z&&v<=MIR_T+m)return {obj:o,part:'body'};
+      }
+    }else if(segDist(px,py,o.a,o.b)<=10/Z)return {obj:o,part:'body'};
+  }
+  return null;
+}
+
+const ptrs=new Map();
+let pan=null, pinch=null;
+/* ---------- razveljavi / uveljavi ---------- */
+const undoSt=[], redoSt=[];
+let cvPending=null, lastRec={el:null,t:0};
+const ser=()=>JSON.stringify(objs,(k,v)=>k==='_box'?undefined:v);
+function record(prev){
+  if(prev==null||prev===ser())return;
+  undoSt.push(prev);if(undoSt.length>150)undoSt.shift();
+  redoSt.length=0;updHistBtns();
+}
+function restore(state){objs=JSON.parse(state);sel=null;refreshUI();draw();updHistBtns();}
+function undo(){if(!undoSt.length)return;redoSt.push(ser());restore(undoSt.pop());}
+function redo(){if(!redoSt.length)return;undoSt.push(ser());restore(redoSt.pop());}
+function updHistBtns(){$('undoBtn').disabled=!undoSt.length;$('redoBtn').disabled=!redoSt.length;}
+/* spremembe v stranski plošči: posnetek pred spremembo, tipkanje v istem polju se združi */
+function asideCapture(e){
+  const el=e.target, prev=ser(), now=Date.now();
+  if((e.type==='input')&&lastRec.el===el&&now-lastRec.t<1500){lastRec.t=now;return;}
+  setTimeout(()=>{const before=undoSt.length;record(prev);if(undoSt.length>before)lastRec={el,t:Date.now()};},0);
+}
+document.querySelectorAll('aside').forEach(a=>a.addEventListener('input',asideCapture,true));
+document.querySelectorAll('aside').forEach(a=>a.addEventListener('change',e=>{if(e.target.tagName!=='TEXTAREA'&&e.target.type!=='text'&&e.target.type!=='number')asideCapture(e);},true));
+document.querySelectorAll('aside').forEach(a=>a.addEventListener('click',e=>{if(e.target.closest('button'))asideCapture(e);},true));
+$('undoBtn').addEventListener('click',undo);
+$('redoBtn').addEventListener('click',redo);
+
+let linkMode=null;
+function setLinkMsg(t){const m=$('linkMsg');m.hidden=!t;m.innerHTML=t||'';}
+function linkPointsCount(){let n=0;for(const o of objs){if(o.type==='person'||o.type==='source'){n++;for(const mid of (o.imgOf||[]))if(ptOf(o.id+'@'+mid))n++;}}return n;}
+function startLink(){
+  ensureIds();
+  if(linkPointsCount()<2){linkMode=null;setLinkMsg('Za žarek potrebuješ vsaj dve točki (osebi, izvir ali zrcalno sliko). <button id="lmX">V redu</button>');$('lmX').onclick=()=>setLinkMsg('');return;}
+  linkMode={from:null};sel=null;refreshUI();draw();
+  setLinkMsg('Klikni točko, kjer se žarek <b>začne</b>. <button id="lmX">Prekliči</button>');$('lmX').onclick=cancelLink;
+}
+function cancelLink(){linkMode=null;setLinkMsg('');draw();}
+function linkClick(p){
+  const hit=pointAt(p.x,p.y);
+  if(!hit){setLinkMsg((linkMode.from?'Klikni točko, kjer je <b>puščica</b> (konec žarka).':'Klikni točko, kjer se žarek <b>začne</b>.')+' Klikni na osebo, izvir ali zrcalno sliko. <button id="lmX">Prekliči</button>');$('lmX').onclick=cancelLink;return;}
+  if(!linkMode.from){linkMode.from=hit.ref;setLinkMsg('Začetek: <b>'+esc(hit.P.name)+'</b>. Zdaj klikni točko, kjer je <b>puščica</b>. <button id="lmX">Prekliči</button>');$('lmX').onclick=cancelLink;draw();return;}
+  if(hit.ref===linkMode.from)return;
+  const pr=ser(), L={type:'link',from:linkMode.from,to:hit.ref};
+  objs.push(L);record(pr);linkMode=null;setLinkMsg('');sel=L;refreshUI();draw();
+}
+cv.addEventListener('pointerdown',e=>{
+  hideMenu();
+  if(e.pointerType==='mouse'&&e.button===1){ /* srednji gumb: premikanje pogleda */
+    e.preventDefault();
+    const q=posS(e);ptrs.set(e.pointerId,q);try{cv.setPointerCapture(e.pointerId);}catch(_){}
+    pan={sx:q.x,sy:q.y,vx:view.x,vy:view.y,moved:true,mid:true};cv.style.cursor='grabbing';return;
+  }
+  if(e.pointerType==='mouse'&&e.button===2){
+    const q=posS(e);ptrs.set(e.pointerId,q);try{cv.setPointerCapture(e.pointerId);}catch(_){}
+    rightDown=true;pan={sx:q.x,sy:q.y,vx:view.x,vy:view.y,moved:false,right:true,cx:e.clientX,cy:e.clientY};return;
+  }
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  if(linkMode){linkClick(pos(e));return;}
+  if(ptrs.size===0)cvPending=ser();
+  const q=posS(e);ptrs.set(e.pointerId,q);
+  try{cv.setPointerCapture(e.pointerId);}catch(_){}
+  if(ptrs.size===2){
+    drag=null;pan=null;
+    const [a,b]=[...ptrs.values()];
+    pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:view.z,w:toWorld((a.x+b.x)/2,(a.y+b.y)/2)};
+    return;
+  }
+  if(ptrs.size>2)return;
+  const p=toWorld(q.x,q.y), h=hitTest(p.x,p.y);
+  const lb=(!h||h.part==='body')?labelAt(p.x,p.y):null;
+  if(lb){
+    const o0=offOf(lb.owner,lb.key);
+    lblDrag={owner:lb.owner,key:lb.key,sx:p.x,sy:p.y,ox:o0.x,oy:o0.y};
+    cv.style.cursor='move';return;
+  }
+  if(h){
+    sel=h.obj;
+    drag={obj:h.obj,part:h.part,start:p,orig:snapshot(h.obj)};
+    cv.style.cursor='grabbing';
+    refreshUI();draw();return;
+  }
+  const rs=rayAt(p.x,p.y);
+  if(rs){sel=rs;refreshUI();draw();return;}
+  pan={sx:q.x,sy:q.y,vx:view.x,vy:view.y,moved:false};
+});
+cv.addEventListener('pointermove',e=>{
+  const q=posS(e);
+  if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,q);
+  if(pinch&&ptrs.size===2){
+    const [a,b]=[...ptrs.values()], d=Math.hypot(a.x-b.x,a.y-b.y)||1, mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+    const nz=clamp(pinch.z*d/pinch.d,0.25,5);
+    view.z=nz;view.x=mx-pinch.w.x*nz;view.y=my-pinch.w.y*nz;
+    updateZoomLabel();draw();return;
+  }
+  if(pan){
+    const dx=q.x-pan.sx, dy=q.y-pan.sy;
+    if(Math.hypot(dx,dy)>3)pan.moved=true;
+    if(pan.moved){view.x=pan.vx+dx;view.y=pan.vy+dy;cv.style.cursor='grabbing';draw();}
+    return;
+  }
+  const p=toWorld(q.x,q.y);
+  if(lblDrag){
+    const L=lblDrag;(L.owner.lbl=L.owner.lbl||{})[L.key]={x:L.ox+p.x-L.sx,y:L.oy+p.y-L.sy};
+    draw();return;
+  }
+  if(!drag){const h=hitTest(p.x,p.y);cv.style.cursor=(h&&h.part!=='body')?'grab':labelAt(p.x,p.y)?'move':h?'grab':(rayAt(p.x,p.y)?'pointer':'default');return;}
+  const o=drag.obj, g=drag.orig, px=p.x, py=p.y;
+  if(drag.part==='body'){
+    let dx=p.x-drag.start.x, dy=p.y-drag.start.y;
+    const isPt=o.type==='source'||o.type==='person'||o.type==='text'||o.type==='lens'||o.type==='objarrow';
+    const ref=isPt?{x:g.x,y:g.y}:g.a;
+    if(opts.snap){dx=snapv(ref.x+dx)-ref.x;dy=snapv(ref.y+dy)-ref.y;}
+    if(isPt){o.x=g.x+dx;o.y=g.y+dy;
+      if(o.type==='objarrow'){const L=lensOf(o);if(L){const G=lensGeo(L),v=(o.x-G.C.x)*G.n.x+(o.y-G.C.y)*G.n.y;if(Math.abs(v)<14/view.z){o.x-=G.n.x*v;o.y-=G.n.y*v;}}}}
+    else{o.a.x=g.a.x+dx;o.a.y=g.a.y+dy;o.b.x=g.b.x+dx;o.b.y=g.b.y+dy;}
+  }else if(drag.part==='lh'){
+    const G=lensGeo(g);o.h=Math.max(20,Math.abs((px-g.x)*G.n.x+(py-g.y)*G.n.y));
+  }else if(drag.part==='lf'){
+    const G=lensGeo(g);let f=Math.abs((px-g.x)*G.ax.x+(py-g.y)*G.ax.y);
+    if(opts.snap)f=Math.round(f/(PX_CM/2))*(PX_CM/2);
+    o.f=Math.max(PX_CM,f);
+  }else if(drag.part==='tip'){
+    const n=objFrame(o);let h=-((px-o.x)*n.x+(py-o.y)*n.y);
+    if(opts.snap)h=Math.round(h/(PX_CM/2))*(PX_CM/2);
+    if(Math.abs(h)<6)h=h<0?-6:6;o.h=h;
+  }else if(drag.part==='dir'){
+    let a=Math.atan2(py-o.y,px-o.x);
+    if(opts.snap){const st=5*Math.PI/180;a=Math.round(a/st)*st;}
+    o.ang=a;
+  }else if(drag.part==='rot'){
+    const ri=rotInfo(g);
+    if(ri){
+      let d=Math.atan2(py-ri.cy,px-ri.cx)-Math.atan2(drag.start.y-ri.cy,drag.start.x-ri.cx);
+      if(opts.snap){const st=5*Math.PI/180;d=Math.round(d/st)*st;}
+      if(o.type==='source')o.ang=g.ang+d;
+      else if(o.type==='lens')o.rot=(g.rot||0)+d;
+      else if(o.type==='wall'||o.type==='glass')o.rot=(g.rot||0)+d;
+      else{
+        const c=Math.cos(d), s=Math.sin(d);
+        for(const k of ['a','b']){
+          const vx=g[k].x-ri.cx, vy=g[k].y-ri.cy;
+          o[k].x=ri.cx+vx*c-vy*s;o[k].y=ri.cy+vx*s+vy*c;
+        }
+      }
+    }
+  }else if((o.type==='wall'||o.type==='glass')&&'abcd'.includes(drag.part)){
+    const G=wallGeo(g);
+    const opp={a:[G.x1,G.y1],b:[G.x0,G.y0],c:[G.x1,G.y0],d:[G.x0,G.y1]}[drag.part];
+    const Ow=G.to(opp[0],opp[1]), pw={x:snapv(px),y:snapv(py)};
+    const dxw=pw.x-Ow.x, dyw=pw.y-Ow.y;
+    const vx=dxw*G.c+dyw*G.s, vy=-dxw*G.s+dyw*G.c;
+    const hx=Math.max(5,Math.abs(vx)/2), hy=Math.max(5,Math.abs(vy)/2);
+    const cx=(Ow.x+pw.x)/2, cy=(Ow.y+pw.y)/2;
+    o.a={x:cx-hx,y:cy-hy};o.b={x:cx+hx,y:cy+hy};
+  }else if(drag.part==='a'||drag.part==='b'){
+    o[drag.part].x=snapv(px);o[drag.part].y=snapv(py);
+  }else if(drag.part==='m'){
+    const A=arcInfo(o);
+    if(A){
+      let b=(p.x-A.mx)*A.nx+(p.y-A.my)*A.ny;
+      b=clamp(b,-A.c*0.5,A.c*0.5);
+      if(Math.abs(b)<3)b=(o.bulge<0?-3:3);
+      o.bulge=b;
+    }
+  }
+  syncPanel();draw();
+});
+function endPtr(e){
+  ptrs.delete(e.pointerId);
+  if(ptrs.size<2)pinch=null;
+  if(pan&&pan.right){const P=pan;setTimeout(()=>{rightDown=false;},120);if(!P.moved&&e.type==='pointerup')setTimeout(()=>openCtxMenu(P.cx,P.cy),0);}
+  else if(pan&&!pan.moved&&e.type==='pointerup'){sel=null;refreshUI();draw();}
+  pan=null;drag=null;lblDrag=null;cv.style.cursor='default';
+  if(ptrs.size===0&&cvPending!=null){record(cvPending);cvPending=null;}
+}
+cv.addEventListener('pointerup',endPtr);
+cv.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault();});
+cv.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault();});
+cv.addEventListener('pointercancel',endPtr);
+cv.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const q=posS(e);
+  setZoom(view.z*Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0015)),q.x,q.y);
+},{passive:false});
+$('zIn').addEventListener('click',()=>setZoom(view.z*1.25,W/2,H/2));
+$('zOut').addEventListener('click',()=>setZoom(view.z/1.25,W/2,H/2));
+$('zReset').addEventListener('click',()=>{resetView();draw();});
+
+/* orodna vrstica: vlečenje na platno */
+function addObj(kind,sx,sy){
+  const prevState=ser();
+  sx=clamp(sx,30,W-30);sy=clamp(sy,30,H-30);
+  const wp=toWorld(sx,sy), cw=toWorld(W/2,H/2), x=wp.x, y=wp.y;
+  let o;
+  if(kind==='lens'){o={type:'lens',x,y,h:110,rot:0,f:120,kind:'conv',show2F:true};}
+  else if(kind==='objarrow'){
+    const L=objs.find(q=>q.type==='lens');
+    o={type:'objarrow',x,y,h:60,rays:[1,2,3],showImg:true};
+    if(L){const G=lensGeo(L);o.x=L.x-G.ax.x*L.f*2.5;o.y=L.y-G.ax.y*L.f*2.5;o.lensId=L.id;}
+  }
+  else if(kind==='text'){o={type:'text',x:x-30,y:y-10,text:'Napis',size:18,color:'#0f172a',bold:false};}
+  else if(kind==='person'){
+    const used=new Set(objs.filter(q=>q.type==='person').map(q=>q.name));
+    let nm='Oseba';for(const L of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){if(!used.has('Oseba '+L)){nm='Oseba '+L;break;}}
+    o={type:'person',x,y,name:nm};
+  }
+  else if(kind==='source') o=mkSource(x,y,Math.atan2(cw.y-y,cw.x-x));
+  else if(kind==='mirror') o=mkSeg('mirror',x-70,y,x+70,y);
+  else if(kind==='wall') o=mkSeg('wall',x-60,y-40,x+60,y+40);
+  else if(kind==='glass') o={type:'glass',a:{x:x-80,y:y-45},b:{x:x+80,y:y+45},rot:0,shape:'rect',mat:'steklo',n:1.5};
+  else o=mkCurved(x,y-85,x,y+85,-45);
+  if(kind==='person'||kind==='text'||kind==='lens'||kind==='objarrow'){if(opts.snap){o.x=snapv(o.x);o.y=snapv(o.y);}}
+  else if(kind!=='source'){ // krajišča ne smejo iz platna
+    for(const k of ['a','b']){o[k].x=snapv(o[k].x);o[k].y=snapv(o[k].y);}
+  }else if(opts.snap){o.x=snapv(o.x);o.y=snapv(o.y);}
+  objs.push(o);record(prevState);sel=o;refreshUI();draw();
+  if(kind==='text'){const t=$('txtVal');t.focus();t.select();}
+}
+document.querySelectorAll('.tool').forEach(t=>{
+  const kind=t.dataset.kind;
+  t.addEventListener('pointerdown',e=>{
+    e.preventDefault();
+    let moved=false;
+    const g=document.createElement('div');g.className='ghost';g.innerHTML=t.querySelector('svg').outerHTML;
+    document.body.appendChild(g);
+    g.style.left=e.clientX+'px';g.style.top=e.clientY+'px';
+    const mv=ev=>{
+      if(Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)>5)moved=true;
+      g.style.left=ev.clientX+'px';g.style.top=ev.clientY+'px';
+    };
+    const up=ev=>{
+      window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);
+      g.remove();
+      const r=cv.getBoundingClientRect();
+      const inside=ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom;
+      if(ev.type==='pointercancel')return;
+      if(kind==='link'){startLink();return;}
+      if(moved&&inside)addObj(kind,ev.clientX-r.left,ev.clientY-r.top);
+      else if(!moved){setLinkMsg('Element <b>povleci</b> na platno (klik ga ne doda). <button id="lmX">V redu</button>');$('lmX').onclick=()=>setLinkMsg('');clearTimeout(window.__hintT);window.__hintT=setTimeout(()=>{if(!linkMode)setLinkMsg('');},2500);}
+    };
+    window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+  });
+  t.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(kind==='link')startLink();else addObj(kind,W/2,H/2);}});
+});
+
+/* ---------- plošča izbranega elementa ---------- */
+function curveChord(o){return Math.hypot(o.b.x-o.a.x,o.b.y-o.a.y)||1;}
+function syncPanel(){
+  if(!sel)return;
+  if(sel.type==='source'){$('angInfo').textContent=Math.round(norm(-sel.ang)*180/Math.PI)%360+'°';}
+  if(sel.type==='curved'){$('curSl').value=Math.round(clamp(Math.abs(sel.bulge)/curveChord(sel)*100,3,50));}
+}
+function refreshUI(){
+  const p=$('selPanel');
+  if(!sel){p.hidden=true;return;}
+  p.hidden=false;
+  $('selName').textContent=NAMES[sel.type];
+  $('srcRow').hidden=sel.type!=='source';
+  $('curRow').hidden=sel.type!=='curved';
+  $('mirRow').hidden=sel.type!=='mirror';
+  $('perRow').hidden=sel.type!=='person';
+  $('linkRow').hidden=sel.type!=='link';
+  if(sel.type==='link'){const A=ptOf(sel.from),B=ptOf(sel.to);$('linkInfo').innerHTML='Od <b>'+esc(A?A.name:'?')+'</b> do <b>'+esc(B?B.name:'?')+'</b>';}
+  $('lensRow').hidden=sel.type!=='lens';
+  if(sel.type==='lens'){$('lensKind').value=sel.kind;$('lensF').value=(sel.f/PX_CM).toFixed(1);$('lens2F').checked=!!sel.show2F;$('lensF1').checked=sel.showF!==false;}
+  $('objRow').hidden=sel.type!=='objarrow';
+  if(sel.type==='objarrow'){const on=sel.rays||[1,2,3];document.querySelectorAll('#objRow [data-ray]').forEach(c=>c.checked=on.includes(+c.dataset.ray));$('objImg').checked=sel.showImg!==false;$('objShow').checked=sel.showObj!==false;$('objImgName').value=sel.imgName!=null?sel.imgName:((labelText(sel)||'')?labelText(sel)+'′':'S');}
+  const hasLbl=isMir(sel)||sel.type==='glass'||sel.type==='source'||sel.type==='lens'||sel.type==='objarrow';
+  $('lblRow').hidden=!hasLbl;
+  if(hasLbl){$('lblVal').value=labelText(sel);$('lblVal').placeholder=autoLabel(sel)||'(brez napisa)';}
+  const isPt=sel.type==='person'||sel.type==='source';
+  $('imgRow').hidden=!isPt;
+  if(isPt)renderImgPanel();
+  $('txtRow').hidden=sel.type!=='text';
+  if(sel.type==='text'){$('txtVal').value=sel.text;$('txtSize').value=String(sel.size);$('txtColor').value=sel.color;$('txtBold').checked=!!sel.bold;}
+  $('glassRow').hidden=sel.type!=='glass';
+  if(sel.type==='glass'){$('glShape').value=sel.shape;$('glMat').value=sel.mat;$('glN').value=sel.n.toFixed(2);}
+  if(sel.type==='person')$('perName').value=sel.name;
+  if(sel.type==='source'){$('modeSel').value=sel.mode;$('virtChk').checked=!!sel.virt;$('showHidBtn').hidden=!(sel.hid&&Object.keys(sel.hid).length);}
+  syncPanel();
+}
+$('virtChk').addEventListener('change',e=>{if(sel&&sel.type==='source'){sel.virt=e.target.checked;draw();}});
+$('modeSel').addEventListener('change',e=>{if(sel&&sel.type==='source'){sel.mode=e.target.value;draw();}});
+$('curSl').addEventListener('input',e=>{
+  if(sel&&sel.type==='curved'){sel.bulge=(sel.bulge<0?-1:1)*(+e.target.value)/100*curveChord(sel);draw();}
+});
+$('flipBtn').addEventListener('click',()=>{if(sel&&sel.type==='curved'){sel.bulge=-sel.bulge;draw();}});
+$('flipMirBtn').addEventListener('click',()=>{if(sel&&sel.type==='mirror'){const t=sel.a;sel.a=sel.b;sel.b=t;draw();}});
+$('txtVal').addEventListener('input',e=>{if(sel&&sel.type==='text'){sel.text=e.target.value;draw();}});
+$('txtSize').addEventListener('change',e=>{if(sel&&sel.type==='text'){sel.size=+e.target.value;draw();}});
+$('txtColor').addEventListener('change',e=>{if(sel&&sel.type==='text'){sel.color=e.target.value;draw();}});
+$('txtBold').addEventListener('change',e=>{if(sel&&sel.type==='text'){sel.bold=e.target.checked;draw();}});
+$('perName').addEventListener('input',e=>{if(sel&&sel.type==='person'){sel.name=e.target.value;draw();}});
+$('glShape').addEventListener('change',e=>{
+  if(!sel||sel.type!=='glass')return;
+  sel.shape=e.target.value;
+  if(sel.shape==='semi'){const G=wallGeo(sel),hh=G.w/4;sel.a={x:G.cx-G.w/2,y:G.cy-hh};sel.b={x:G.cx+G.w/2,y:G.cy+hh};}
+  draw();
+});
+$('glMat').addEventListener('change',e=>{
+  if(!sel||sel.type!=='glass')return;
+  sel.mat=e.target.value;
+  if(MATS[sel.mat].n)sel.n=MATS[sel.mat].n;
+  $('glN').value=sel.n.toFixed(2);draw();
+});
+$('glN').addEventListener('input',e=>{
+  if(!sel||sel.type!=='glass')return;
+  const v=parseFloat(String(e.target.value).replace(',','.'));
+  if(!(v>=1&&v<=3))return;
+  sel.n=v;
+  sel.mat=Object.keys(MATS).find(k=>MATS[k].n===v)||'lastni';
+  $('glMat').value=sel.mat;draw();
+});
+const ctxMenu=document.createElement('div');ctxMenu.className='ctxmenu';ctxMenu.hidden=true;document.body.appendChild(ctxMenu);
+function hideMenu(){ctxMenu.hidden=true;}
+function anyHidden(){return objs.some(o=>(o.type==='lens'&&(o.showF===false||o.hid2F))||(o.type==='objarrow'&&(o.showObj===false||o.showImg===false)))||objs.some(o=>(o.type==='source'||o.type==='link')&&o.hid&&Object.keys(o.hid).length);}
+function showMenu(cx,cy,items){
+  ctxMenu.innerHTML='';
+  for(const it of items){
+    const b=document.createElement('button');b.textContent=it.label;
+    b.addEventListener('click',()=>{hideMenu();const pr=ser();it.fn();record(pr);draw();refreshUI();});
+    ctxMenu.appendChild(b);
+  }
+  ctxMenu.hidden=false;
+  const r=ctxMenu.getBoundingClientRect();
+  ctxMenu.style.left=Math.min(cx,innerWidth-r.width-6)+'px';
+  ctxMenu.style.top=Math.min(cy,innerHeight-r.height-6)+'px';
+}
+cv.addEventListener('dblclick',e=>{
+  const p=pos(e), hh=hitTest(p.x,p.y);
+  if(hh&&hh.obj.type==='text'){sel=hh.obj;refreshUI();const t=$('txtVal');t.focus();t.select();return;}
+  const lb=labelAt(p.x,p.y);
+  if(lb&&lb.owner.lbl){const pr=ser();delete lb.owner.lbl[lb.key];record(pr);draw();}
+});
+/* desni gumb: vlečenje premika pogled, klik brez premika odpre meni */
+let rightDown=false;
+cv.addEventListener('contextmenu',e=>{
+  e.preventDefault();
+  if(!rightDown)openCtxMenu(e.clientX,e.clientY); /* npr. Ctrl+klik na Macu */
+});
+/* elementi pri lečah, ki jih lahko skriješ z desnim klikom */
+function lensItemAt(px,py){
+  const tol=12/view.z;
+  for(const o of objs){
+    if(o.type!=='lens')continue;
+    const G=lensGeo(o);
+    for(const m of [1,2]){
+      if(m===1&&o.showF===false&&!opts.showHid)continue;
+      if(m===2&&!o.show2F)continue;
+      for(const k of [1,-1]){
+        const P={x:o.x+G.ax.x*o.f*m*k,y:o.y+G.ax.y*o.f*m*k}, Lp={x:P.x+G.n.x*20,y:P.y+G.n.y*20};
+        if(Math.hypot(px-P.x,py-P.y)<=tol||Math.hypot(px-Lp.x,py-Lp.y)<=tol)return {kind:m===1?'F':'2F',o};
+      }
+    }
+  }
+  for(const o of objs){
+    if(o.type!=='objarrow')continue;
+    if((o.showObj!==false||opts.showHid)&&segDist(px,py,{x:o.x,y:o.y},objTip(o))<=9/view.z)return {kind:'obj',o};
+    const C=o._con;
+    if(C&&C.I&&!C.I.inf&&(o.showImg!==false||opts.showHid)){
+      const Ib=lensImage(C.G,{x:o.x,y:o.y});
+      if(Ib&&!Ib.inf&&segDist(px,py,Ib,C.I)<=9/view.z)return {kind:'img',o};
+    }
+  }
+  return null;
+}
+function openCtxMenu(cx0,cy0){
+  const r0=cv.getBoundingClientRect(), p=toWorld(cx0-r0.left,cy0-r0.top), items=[], lb=labelAt(p.x,p.y);
+  let li=lensItemAt(p.x,p.y);
+  if(!li&&lb&&lb.owner.type==='objarrow')li={kind:lb.key==='img'?'img':'obj',o:lb.owner};
+  const hit=li?null:segAt(p.x,p.y);
+  if(li){
+    if(li.kind==='F')items.push({label:'Skrij F in F′',fn:()=>{li.o.showF=false;}});
+    if(li.kind==='2F')items.push({label:'Skrij 2F in 2F′',fn:()=>{li.o.show2F=false;li.o.hid2F=true;}});
+    if(li.kind==='obj')items.push({label:'Skrij predmet',fn:()=>{li.o.showObj=false;}});
+    if(li.kind==='img')items.push({label:'Skrij sliko',fn:()=>{li.o.showImg=false;}});
+  }
+  if(lb&&lb.owner.lbl&&lb.owner.lbl[lb.key])items.push({label:'Vrni napis na privzeto mesto',fn:()=>{delete lb.owner.lbl[lb.key];}});
+  if(hit){
+    items.push({label:'Skrij ta odsek žarka',fn:()=>{
+      const H=(hit.s.hid=hit.s.hid||{}); H[hit.key]=1;
+      const m=/^r:(\d+):(\d+)$/.exec(hit.key), en=lastResults.find(x=>x.s===hit.s);
+      if(m&&en&&en.common&&en.common[+m[2]])en.traces.forEach((_,k)=>{H['r:'+k+':'+m[2]]=1;});
+    }});
+    if(hit.s.hid&&Object.keys(hit.s.hid).length)items.push({label:'Pokaži skrite odseke tega izvira',fn:()=>{hit.s.hid={};}});
+  }else if(anyHidden())items.push({label:'Pokaži vse skrito',fn:()=>{objs.forEach(o=>{if(o.type==='source'||o.type==='link'||o.type==='objarrow')o.hid={};if(o.type==='lens'){o.showF=true;if(o.hid2F){o.show2F=true;delete o.hid2F;}}if(o.type==='objarrow'){o.showObj=true;o.showImg=true;}});}});
+  if(items.length)showMenu(cx0,cy0,items);else hideMenu();
+}
+document.addEventListener('pointerdown',e=>{if(!ctxMenu.contains(e.target)&&e.target!==cv)hideMenu();});
+window.addEventListener('blur',hideMenu);
+$('showHidBtn').addEventListener('click',()=>{if(sel&&sel.type==='source'){sel.hid={};draw();refreshUI();}});
+/* ---------- shranjene naloge ---------- */
+const TASKS_KEY='odboj-svetlobe-naloge-v1';
+function getTasks(){try{const t=JSON.parse(localStorage.getItem(TASKS_KEY)||'[]');return Array.isArray(t)?t:[];}catch(_){return [];}}
+function putTasks(t){try{localStorage.setItem(TASKS_KEY,JSON.stringify(t));return true;}catch(_){taskMsg('Shranjevanje ni uspelo (brskalnik ne dovoli shranjevanja).');return false;}}
+function taskMsg(m){$('taskMsg').textContent=m||'';}
+const fmtDate=ts=>{const d=new Date(ts);return d.toLocaleDateString('sl-SI')+' '+d.toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});};
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function snapForTask(){const st=curState();delete st.curTask;return st;}
+function renderTasks(){
+  const T=getTasks(), cur=T.find(t=>t.id===curTask);
+  if(!cur)curTask=null;
+  $('curInfo').innerHTML=cur?'Odprta naloga: <b>'+esc(cur.name)+'</b>':'Trenutno platno ni shranjeno kot naloga.';
+  $('taskUpdate').hidden=!cur;
+  const ul=$('taskList');ul.innerHTML='';
+  if(!T.length){ul.innerHTML='<li class="muted" style="border-style:dashed">Ni še shranjenih nalog.</li>';return;}
+  T.slice().sort((a,b)=>b.saved-a.saved).forEach(t=>{
+    const li=document.createElement('li');if(t.id===curTask)li.className='on';
+    li.innerHTML='<div class="tn">'+esc(t.name)+'</div><div class="td">shranjeno '+fmtDate(t.saved)+'</div><div class="ta"><button data-a="open" class="pri">Odpri</button><button data-a="ren">Preimenuj</button><button data-a="dup">Podvoji</button><button data-a="del">Izbriši</button></div>';
+    li.querySelector('.ta').addEventListener('click',e=>{
+      const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+      if(a==='open'){const pr=ser();applyState(t.state);curTask=t.id;record(pr);draw();renderTasks();taskMsg('Odprto: '+t.name);}
+      else if(a==='del'){
+        if(b.dataset.sure){putTasks(getTasks().filter(x=>x.id!==t.id));if(curTask===t.id)curTask=null;renderTasks();scheduleSave();taskMsg('Naloga izbrisana.');}
+        else{b.dataset.sure='1';b.textContent='Res izbrišem?';b.style.color='#b91c1c';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Izbriši';b.style.color='';}},3000);}
+      }
+      else if(a==='dup'){const T2=getTasks();T2.push({id:'t'+Date.now(),name:t.name+' (kopija)',saved:Date.now(),state:t.state});putTasks(T2);renderTasks();}
+      else if(a==='ren'){
+        const nm=li.querySelector('.tn'), inp=document.createElement('input');inp.value=t.name;nm.replaceWith(inp);inp.focus();inp.select();
+        const done=ok=>{if(ok&&inp.value.trim()){const T2=getTasks(),x=T2.find(q=>q.id===t.id);if(x){x.name=inp.value.trim();putTasks(T2);}}renderTasks();};
+        inp.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter')done(true);else if(ev.key==='Escape')done(false);});
+        inp.addEventListener('blur',()=>done(true));
+      }
+    });
+    ul.appendChild(li);
+  });
+}
+function openDrawer(open){$('drawer').hidden=!open;if(open){renderTasks();taskMsg('');}}
+$('tasksBtn').addEventListener('click',()=>openDrawer($('drawer').hidden));
+$('drawerClose').addEventListener('click',()=>openDrawer(false));
+$('taskSaveNew').addEventListener('click',()=>{
+  const T=getTasks(), name=$('taskName').value.trim()||('Naloga '+(T.length+1));
+  const t={id:'t'+Date.now(),name,saved:Date.now(),state:snapForTask()};
+  T.push(t);if(putTasks(T)){curTask=t.id;$('taskName').value='';renderTasks();scheduleSave();taskMsg('Shranjeno: '+name);}
+});
+$('taskName').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')$('taskSaveNew').click();});
+$('taskUpdate').addEventListener('click',()=>{
+  const T=getTasks(),t=T.find(x=>x.id===curTask);if(!t)return;
+  t.state=snapForTask();t.saved=Date.now();if(putTasks(T)){renderTasks();taskMsg('Spremembe shranjene v »'+t.name+'«.');}
+});
+$('taskExport').addEventListener('click',()=>{
+  const T=getTasks();if(!T.length){taskMsg('Ni nalog za izvoz.');return;}
+  try{
+    const blob=new Blob([JSON.stringify({app:'odboj-svetlobe',version:1,tasks:T},null,1)],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download='naloge-odboj-svetlobe-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+    taskMsg('Datoteka z '+T.length+' nalogami je prenesena.');
+  }catch(_){taskMsg('Prenos tu ni dovoljen – odpri simulator na localhostu ali spletni strani.');}
+});
+$('taskImportBtn').addEventListener('click',()=>$('taskImport').click());
+$('taskImport').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  f.text().then(txt=>{
+    const d=JSON.parse(txt), inc=Array.isArray(d)?d:d.tasks;
+    if(!Array.isArray(inc))throw 0;
+    const T=getTasks(), ids=new Set(T.map(t=>t.id));let n=0;
+    for(const t of inc){if(!t||!t.state||!Array.isArray(t.state.objs))continue;
+      const c={id:ids.has(t.id)?'t'+Date.now()+'-'+n:t.id||('t'+Date.now()+'-'+n),name:t.name||'Uvožena naloga',saved:t.saved||Date.now(),state:t.state};
+      ids.add(c.id);T.push(c);n++;}
+    putTasks(T);renderTasks();taskMsg('Uvoženih nalog: '+n+'.');
+  }).catch(()=>taskMsg('Datoteke ni bilo mogoče prebrati.')).finally(()=>{e.target.value='';});
+});
+function renderImgPanel(){
+  ensureIds();
+  const box=$('imgList'), lb=$('imgLbls'), mirrors=objs.filter(o=>o.type==='mirror');
+  box.innerHTML='';lb.innerHTML='';
+  if(!mirrors.length){box.innerHTML='<div class="muted" style="font-size:13px">Najprej dodaj ravno zrcalo.</div>';return;}
+  const on=new Set(sel.imgOf||[]);
+  for(const m of mirrors){
+    const l=document.createElement('label');l.className='chk';
+    const R=mirrorImage(sel,m), note=R&&!R.front?' <span class="muted">(točka je za zrcalom – ni slike)</span>':'';
+    l.innerHTML='<input type="checkbox" data-mid="'+m.id+'"'+(on.has(m.id)?' checked':'')+'> '+esc(labelText(m)||('Zrcalo '+m.num))+note;
+    box.appendChild(l);
+    if(on.has(m.id)){
+      const cur=sel.imgLbl&&sel.imgLbl[m.id];
+      const d=document.createElement('div');d.style.cssText='display:flex;gap:6px;align-items:center;margin:2px 0 6px 24px';
+      d.innerHTML='<span class="muted" style="font-size:12.5px;white-space:nowrap">Napis slike:</span><input type="text" data-lmid="'+m.id+'" maxlength="30" placeholder="'+esc(pointName(sel)+'′')+'" style="flex:1;min-width:0;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit;color:#0f172a;background:#fff">';
+      d.querySelector('input').value=cur!=null?cur:pointName(sel)+'′';
+      box.appendChild(d);
+    }
+  }
+}
+$('imgList').addEventListener('change',e=>{
+  const mid=e.target.dataset.mid; if(!mid||!sel)return;
+  const set=new Set(sel.imgOf||[]); if(e.target.checked)set.add(mid);else set.delete(mid);
+  sel.imgOf=[...set];renderImgPanel();draw();
+});
+$('imgList').addEventListener('input',e=>{
+  const mid=e.target.dataset.lmid; if(!mid||!sel)return;
+  (sel.imgLbl=sel.imgLbl||{})[mid]=e.target.value;draw();
+});
+$('lblVal').addEventListener('input',e=>{if(sel){sel.label=e.target.value;draw();}});
+$('lblAuto').addEventListener('click',()=>{if(sel){delete sel.label;$('lblVal').value=autoLabel(sel);draw();}});
+$('linkSwap').addEventListener('click',()=>{if(sel&&sel.type==='link'){const t=sel.from;sel.from=sel.to;sel.to=t;sel.hid={};refreshUI();draw();}});
+$('lensKind').addEventListener('change',e=>{if(sel&&sel.type==='lens'){sel.kind=e.target.value;draw();}});
+$('lensF').addEventListener('input',e=>{if(sel&&sel.type==='lens'){const v=parseFloat(String(e.target.value).replace(',','.'));if(v>0){sel.f=v*PX_CM;draw();}}});
+$('lens2F').addEventListener('change',e=>{if(sel&&sel.type==='lens'){sel.show2F=e.target.checked;draw();}});
+document.querySelectorAll('#objRow [data-ray]').forEach(c=>c.addEventListener('change',()=>{if(sel&&sel.type==='objarrow'){sel.rays=[...document.querySelectorAll('#objRow [data-ray]')].filter(x=>x.checked).map(x=>+x.dataset.ray);sel.hid={};draw();}}));
+$('lensF1').addEventListener('change',e=>{if(sel&&sel.type==='lens'){sel.showF=e.target.checked;draw();}});
+$('objShow').addEventListener('change',e=>{if(sel&&sel.type==='objarrow'){sel.showObj=e.target.checked;draw();}});
+$('objImg').addEventListener('change',e=>{if(sel&&sel.type==='objarrow'){sel.showImg=e.target.checked;draw();}});
+$('objImgName').addEventListener('input',e=>{if(sel&&sel.type==='objarrow'){sel.imgName=e.target.value;draw();}});
+function delSel(){if(!sel)return;const pr=ser(),gone=sel.id;objs=objs.filter(o=>o!==sel&&!(o.type==='link'&&gone&&(o.from.split('@').includes(gone)||o.to.split('@').includes(gone))));record(pr);sel=null;refreshUI();draw();}
+$('delBtn').addEventListener('click',delSel);
+window.addEventListener('keydown',e=>{
+  const tag=(e.target.tagName||'').toLowerCase();
+  if(tag==='input'||tag==='select'||tag==='textarea')return;
+  const mod=e.metaKey||e.ctrlKey, kk=(e.key||'').toLowerCase();
+  if(mod&&kk==='z'){e.preventDefault();if(e.shiftKey)redo();else undo();return;}
+  if(mod&&kk==='y'){e.preventDefault();redo();return;}
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delSel();}
+  else if(e.key==='Escape'){if(linkMode)cancelLink();hideMenu();sel=null;refreshUI();draw();}
+});
+$('optAng').addEventListener('change',e=>{opts.angles=e.target.checked;draw();});
+$('optHide').addEventListener('change',e=>{opts.hide=e.target.checked;draw();});
+$('optSnap').addEventListener('change',e=>{opts.snap=e.target.checked;});
+$('optPrint').addEventListener('change',e=>{opts.print=e.target.checked;draw();});
+$('optDisp').addEventListener('change',e=>{opts.dispX=e.target.checked;draw();});
+$('optShowHid').addEventListener('change',e=>{opts.showHid=e.target.checked;draw();refreshUI();});
+$('copyBtn').addEventListener('click',()=>{
+  const prev=opts.print;opts.print=true;draw();
+  const blobP=new Promise(res=>cv.toBlob(res,'image/png'));
+  opts.print=prev;
+  let p;
+  try{p=navigator.clipboard.write([new ClipboardItem({'image/png':blobP})]);}catch(err){p=Promise.reject(err);}
+  p.then(()=>{$('copyMsg').textContent='Slika (prozorno ozadje) je kopirana – prilepi jo v Word ali drug program.';})
+   .catch(()=>{$('copyMsg').textContent='Kopiranje tu ni dovoljeno – vklopi »Pogled za tisk« in naredi zajem zaslona.';})
+   .finally(()=>draw());
+});
+$('clearBtn').addEventListener('click',()=>{objs=[];sel=null;refreshUI();draw();});
+$('demoBtn').addEventListener('click',()=>{demo();draw();});
+
+function demo(){
+  objs=[];sel=null;resetView();
+  const sx=W*0.14, sy=H*0.2, tx=W*0.5, ty=H*0.78;
+  objs.push(mkSource(sx,sy,Math.atan2(ty-sy,tx-sx)));
+  objs.push(mkSeg('mirror',W*0.3,H*0.78,W*0.72,H*0.78));
+  objs.push(mkCurved(W*0.9,H*0.08,W*0.9,H*0.5,-Math.min(55,H*0.08)));
+  refreshUI();
+}
+
+new ResizeObserver(resize).observe(stage);
+window.addEventListener('resize',resize);
+resize();
+})();
+</script>
+</body>
+</html>
