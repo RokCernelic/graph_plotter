@@ -5,22 +5,9 @@ import React from 'react';
 // Ribbon building blocks in the style of the SolidCraft / Fusion toolbar:
 // tab pills on top, groups of icon-over-label buttons, group name underneath.
 
-export function Ribbon({ tabs, active, onTab, children }: {
-  tabs: { id: string; label: string }[];
-  active: string;
-  onTab: (id: string) => void;
-  children: React.ReactNode;
-}) {
+export function Ribbon({ children }: { children: React.ReactNode }) {
   return (
     <div className="ribbon no-print">
-      <div className="ribbon-tabs" role="tablist">
-        {tabs.map(t => (
-          <button key={t.id} role="tab" aria-selected={active === t.id}
-            className={`ribbon-tab${active === t.id ? ' on' : ''}`} onClick={() => onTab(t.id)}>
-            {t.label}
-          </button>
-        ))}
-      </div>
       <div className="ribbon-body">{children}</div>
     </div>
   );

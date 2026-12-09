@@ -10,7 +10,7 @@ const DOCS_KEY = 'app-docs';
 const ACTIVE_KEY = 'app-active-doc';
 const DEFAULT_DOCS: Doc[] = [
   { id: 'graf-main', type: 'graf', title: 'Graf 1' },
-  { id: 'optika-main', type: 'optika', title: 'Optika 1' },
+  { id: 'optika-main', type: 'optika', title: 'Risba 1' },
 ];
 
 export default function Home() {
@@ -25,7 +25,7 @@ export default function Home() {
   useEffect(() => {
     try {
       const d = JSON.parse(localStorage.getItem(DOCS_KEY) || 'null') as Doc[] | null;
-      const list = Array.isArray(d) && d.length > 0 ? d : DEFAULT_DOCS;
+      const list = (Array.isArray(d) && d.length > 0 ? d : DEFAULT_DOCS).map(x => ({ ...x, title: x.title.replace(/^Optika /, 'Risba ') }));
       const a = localStorage.getItem(ACTIVE_KEY);
       const act = a && list.some(x => x.id === a) ? a : list[0].id;
       setDocs(list); setActive(act); setOpened([act]);
@@ -63,7 +63,7 @@ export default function Home() {
 
   const addDoc = (type: DocType) => {
     const n = docs.filter(d => d.type === type).length + 1;
-    const doc: Doc = { id: `${type}-${Date.now().toString(36)}`, type, title: `${type === 'graf' ? 'Graf' : 'Optika'} ${n}` };
+    const doc: Doc = { id: `${type}-${Date.now().toString(36)}`, type, title: `${type === 'graf' ? 'Graf' : 'Risba'} ${n}` };
     setDocs(d => [...d, doc]);
     select(doc.id);
     setPlusOpen(false);
@@ -124,7 +124,7 @@ export default function Home() {
             </div>
           ))}
           <div ref={plusRef} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-            <button aria-label="Nov dokument" title="Nov graf ali nova slika"
+            <button aria-label="Nov dokument" title="Nov graf ali nova risba"
               onClick={() => setPlusOpen(o => !o)}
               style={{ border: 0, background: plusOpen ? 'var(--hover)' : 'transparent', color: 'var(--body)', cursor: 'pointer', width: 28, height: 28, borderRadius: 6, fontSize: 18, lineHeight: 1 }}>+</button>
             {plusOpen && (
@@ -132,7 +132,7 @@ export default function Home() {
                 position: 'absolute', top: 34, left: 0, zIndex: 50, minWidth: 200, padding: 4,
                 background: 'var(--canvas)', border: '1px solid var(--hairline)', borderRadius: 'var(--r-md)', boxShadow: 'var(--shadow-md)',
               }}>
-                {([['graf', 'Nov graf'], ['optika', 'Nova slika (optika)']] as [DocType, string][]).map(([t, l]) => (
+                {([['graf', 'Nov graf'], ['optika', 'Nova risba (optika)']] as [DocType, string][]).map(([t, l]) => (
                   <button key={t} onClick={() => addDoc(t)}
                     style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', border: 0, background: 'transparent', color: 'var(--body)', padding: '8px 12px', borderRadius: 6, cursor: 'pointer', fontSize: 13 }}
                     onMouseEnter={e => (e.currentTarget.style.background = 'var(--hover)')}

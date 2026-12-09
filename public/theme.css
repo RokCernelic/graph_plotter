@@ -211,3 +211,4 @@ html[data-theme="light"] .btn-danger:hover { background: #fecaca; }
 .ribbon .tool svg [stroke="#64748b"] { stroke: var(--muted); }
 .ribbon .tool svg [fill="#334155"] { fill: var(--muted); }
 .appbar-tab { height: auto; }
+.ribbon-body { scrollbar-width: thin; }

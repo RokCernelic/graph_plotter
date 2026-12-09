@@ -66,7 +66,6 @@ export default function GraphDoc({ docId, visible }: { docId: string; visible: b
   // ── Autosave: restore last session on load, save on every change ────────
   const AUTOSAVE_KEY = docId === 'graf-main' ? 'grafikograf_autosave' : `grafikograf_autosave_${docId}`;
   const [restored, setRestored] = useState(false);
-  const [ribbonTab, setRibbonTab] = useState('graf');
   const [zoom, setZoom] = useState(1);
   const [textMode, setTextMode] = useState(false);
   const [saveState, setSaveState] = useState(false);
@@ -315,13 +314,8 @@ export default function GraphDoc({ docId, visible }: { docId: string; visible: b
     <div style={{ display: visible ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0, background: 'var(--surface)' }}>
 
       {(
-        <Ribbon
-          tabs={[{ id: 'graf', label: 'Graf' }, { id: 'osi', label: 'Osi' }]}
-          active={ribbonTab}
-          onTab={setRibbonTab}
-        >
-          {ribbonTab === 'graf' ? (
-            <>
+        <Ribbon>
+          <>
               <RibbonGroup label="Vstavi">
                 <RibbonButton icon={Icons.series} label="Nova serija" onClick={handleAddSeries} />
                 <RibbonButton icon={Icons.text} label="Besedilo" active={textMode} onClick={() => setTextMode(m => !m)} title="Besedilo: klikni na graf, da dodaš besedilo" />
@@ -358,17 +352,13 @@ export default function GraphDoc({ docId, visible }: { docId: string; visible: b
                   <RibbonButton key={l} icon={Icons.size} label={l} active={config.width_cm === w && config.height_cm === h} onClick={() => handleUpdateConfig({ width_cm: w, height_cm: h })} />
                 ))}
               </RibbonGroup>
-            </>
-          ) : (
-            <>
               <RibbonGroup label="Številke na oseh">
                 <RibbonButton icon={Icons.noNumX} label="Brez številk X" active={hideXNumbers(config)}
                   onClick={() => handleUpdateConfig({ hide_x_numbers: !hideXNumbers(config), hide_y_numbers: hideYNumbers(config), hide_numbers: undefined })} />
                 <RibbonButton icon={Icons.noNumY} label="Brez številk Y" active={hideYNumbers(config)}
                   onClick={() => handleUpdateConfig({ hide_y_numbers: !hideYNumbers(config), hide_x_numbers: hideXNumbers(config), hide_numbers: undefined })} />
               </RibbonGroup>
-            </>
-          )}
+          </>
         </Ribbon>
       )}
 
