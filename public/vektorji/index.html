@@ -50,6 +50,8 @@ input:focus,select:focus{outline:none;border-color:var(--forest);box-shadow:0 0 
     </section>
     <section>
       <h2>Merilo</h2>
+      <div class="row"><label for="presetVal">Merilo (1 cm na listu =)</label><select id="presetVal"><option value="0.1">0.1 enot</option><option value="0.5">0.5 enot</option><option value="1">1 enot</option><option value="2">2 enot</option><option value="5">5 enot</option><option value="10">10 enot</option><option value="20">20 enot</option><option value="50">50 enot</option><option value="100">100 enot</option><option value="">Po meri …</option></select></div>
+      <div class="row"><label for="cmVal">Merilo na listu: 1 cm je</label><input type="number" id="cmVal" min="0.0001" step="any" value="1"></div>
       <div class="row"><label for="perVal">Vrednost enega kvadratka</label><input type="number" id="perVal" min="0.001" step="any" value="1"></div>
       <div class="row"><label for="unitVal">Enota</label><input type="text" id="unitVal" maxlength="8" value="N" placeholder="N, m/s, m …"></div>
     </section>
@@ -87,7 +89,7 @@ function undo(){if(!undoSt.length)return;redoSt.push(ser());load(undoSt.pop());s
 function redo(){if(!redoSt.length)return;undoSt.push(ser());load(redoSt.pop());save();syncHist();draw();}
 function syncHist(){$('undoBtn').disabled=!undoSt.length;$('redoBtn').disabled=!redoSt.length;}
 function save(){try{localStorage.setItem(SAVE_KEY,ser());}catch(_){}}
-function syncUI(){if(ribbonPage)ribbonPage.refresh();$('perVal').value=scale.per;$('unitVal').value=scale.unit;
+function syncUI(){if(ribbonPage)ribbonPage.refresh();$('perVal').value=scale.per;$('cmVal').value=perCm();syncPreset();$('unitVal').value=scale.unit;
   [['optSnap','snap'],['optGrid','grid'],['optVals','vals'],['optComps','comps']].forEach(([i,k])=>$(i).checked=!!opts[k]);
   updateZoom();refreshPanel();}
 
@@ -111,6 +113,17 @@ const ang=v=>{let a=Math.atan2(v.y2-v.y1,v.x2-v.x1)*180/Math.PI;return a<0?a+360
 const mag=v=>len(v)*scale.per;
 function nextLabel(){const used=new Set(vecs.map(v=>v.label));for(const c of 'abcdefghijklmnopqrstuvwxyz'){if(!used.has(c))return c;}return 'v'+nid;}
 function mk(x1,y1,x2,y2,extra){return Object.assign({id:nid++,x1,y1,x2,y2,color:COLORS[(vecs.filter(v=>!v.res&&!v.helper).length)%COLORS.length],label:'',dash:false},extra||{});}
+
+/* ---------- merilo: 1 cm na listu = X enot ---------- */
+const CMPX=96/2.54;
+const perCm=()=>Math.round(scale.per*CMPX/GRID*1e4)/1e4;
+function syncPreset(){const s=$('presetVal'),v=String(perCm());s.value=[...s.options].some(o=>o.value===v)?v:'';}
+function scaleBar(r){
+  const cm=CMPX*view.z,x=r.x+14*view.z+6,y=r.y+r.h-16*view.z-6;
+  ctx.save();ctx.strokeStyle='#0f172a';ctx.fillStyle='#0f172a';ctx.lineWidth=1.5;ctx.setLineDash([]);
+  ctx.beginPath();ctx.moveTo(x,y-5);ctx.lineTo(x,y+5);ctx.moveTo(x,y);ctx.lineTo(x+cm,y);ctx.moveTo(x+cm,y-5);ctx.lineTo(x+cm,y+5);ctx.stroke();
+  ctx.font='600 '+Math.max(9,12*view.z)+'px '+css('--font-sans');ctx.textAlign='left';ctx.textBaseline='middle';
+  ctx.fillText('1 cm = '+num(perCm())+' '+scale.unit,x+cm+8*view.z,y);ctx.restore();}
 
 /* ---------- list ---------- */
 let ribbonPage=null;
@@ -147,6 +160,7 @@ function draw(){
     for(let y=((view.y%s)+s)%s;y<H;y+=s){ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(W,Math.round(y)+.5);}ctx.stroke();
     ctx.strokeStyle='#94a3b8';ctx.beginPath();ctx.moveTo(0,Math.round(view.y)+.5);ctx.lineTo(W,Math.round(view.y)+.5);ctx.moveTo(Math.round(view.x)+.5,0);ctx.lineTo(Math.round(view.x)+.5,H);ctx.stroke();}
   if(!pv&&page.show){const r=sheetRect();Sheet.frame(ctx,r,W,H,Sheet.label(page));}
+  if(page.show)scaleBar(sheetRect());
   const showComps=opts.comps;
   vecs.forEach(v=>{
     const isSel=sel.includes(v.id)&&!pv, X1=tx(v.x1),Y1=ty(v.y1),X2=tx(v.x2),Y2=ty(v.y2);
@@ -224,7 +238,9 @@ $('lblVal').addEventListener('change',()=>record());
 function refreshPanelPartial(){}
 $('colVal').addEventListener('change',e=>{const v=vecs.find(q=>q.id===sel[0]);if(v){record();v.color=e.target.value;refreshPanel();draw();}});
 $('dashVal').addEventListener('change',e=>{const v=vecs.find(q=>q.id===sel[0]);if(v){record();v.dash=e.target.checked;draw();}});
-$('perVal').addEventListener('input',e=>{const n=parseFloat(String(e.target.value).replace(',','.'));if(n>0){scale.per=n;save();refreshPanel();draw();}});
+$('perVal').addEventListener('input',e=>{const n=parseFloat(String(e.target.value).replace(',','.'));if(n>0){scale.per=n;$('cmVal').value=perCm();syncPreset();save();refreshPanel();draw();}});
+$('presetVal').addEventListener('change',e=>{if(!e.target.value){$('cmVal').focus();return;}$('cmVal').value=e.target.value;$('cmVal').dispatchEvent(new Event('input'));});
+$('cmVal').addEventListener('input',e=>{const n=parseFloat(String(e.target.value).replace(',','.'));if(n>0){scale.per=n*GRID/CMPX;$('perVal').value=Math.round(scale.per*1e4)/1e4;syncPreset();save();refreshPanel();draw();}});
 $('unitVal').addEventListener('input',e=>{scale.unit=e.target.value;save();refreshPanel();draw();});
 [['optSnap','snap'],['optGrid','grid'],['optVals','vals'],['optComps','comps']].forEach(([i,k])=>$(i).addEventListener('change',e=>{opts[k]=e.target.checked;save();draw();}));
 $('optPrint').addEventListener('change',e=>{opts.print=e.target.checked;draw();});
