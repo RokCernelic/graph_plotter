@@ -217,3 +217,19 @@ html[data-theme="light"] .btn-danger:hover { background: #fecaca; }
 .home-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; padding: 18px; background: var(--canvas); border: 1px solid var(--hairline); border-radius: var(--r-lg); cursor: pointer; font: inherit; box-shadow: var(--shadow-sm); transition: border-color .12s, background .12s; }
 .home-card:hover { border-color: var(--forest); }
 .home-card-icon { width: 44px; height: 44px; border-radius: 10px; background: var(--forest-bg); color: var(--forest-lt); display: flex; align-items: center; justify-content: center; }
+
+/* --- babyCAD-like trak: čez celo širino, bel, ploščat; puščice pri gumbih z izbirami --- */
+.ribbon { padding: 0; background: var(--canvas); border-bottom: 1px solid var(--hairline); box-shadow: 0 1px 5px rgba(15,23,42,.08); }
+.ribbon-body { border: 0; border-radius: 0; background: transparent; padding: 5px 8px 3px; }
+.ribbon-group { padding: 0 6px; }
+.ribbon-group-label { font-size: 10.5px; padding-top: 3px; }
+.rbtn.dd { padding-right: 15px; position: relative; }
+.rbtn.dd .rbtn-icon, .rcaret .rbtn-icon { position: relative; }
+.rbtn.dd::after, .rcaret::after { content: ""; position: absolute; right: 5px; top: 45%; width: 5px; height: 5px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg) translateY(-50%); pointer-events: none; }
+.rcaret { position: relative; min-width: 16px !important; width: 16px; padding: 0 !important; align-self: stretch; }
+.rcaret::after { right: 4px; top: 38%; }
+.rmenu { position: fixed; z-index: 1000; background: var(--canvas); border: 1px solid var(--hairline); border-radius: 10px; box-shadow: var(--shadow-md); padding: 4px; display: flex; flex-direction: column; min-width: 150px; }
+.rmenu button { border: 0; background: transparent; color: var(--ink); text-align: left; padding: 7px 12px 7px 26px; border-radius: 7px; font: inherit; font-size: 13px; cursor: pointer; position: relative; white-space: nowrap; }
+.rmenu button:hover { background: var(--hover); }
+.rmenu button.chk::before { content: "✓"; position: absolute; left: 9px; color: var(--forest); }
+.rmenu hr { border: 0; border-top: 1px solid var(--hairline); margin: 4px 0; }

@@ -39,6 +39,38 @@ export function RibbonButton({ icon, label, onClick, active, disabled, title, ac
   );
 }
 
+export function RibbonDropdown({ icon, label, title, disabled, items }: {
+  icon: React.ReactNode;
+  label: string;
+  title?: string;
+  disabled?: boolean;
+  items: Array<{ label: string; checked?: boolean; onSelect: () => void } | '-'>;
+}) {
+  const [pos, setPos] = React.useState<{ x: number; y: number } | null>(null);
+  React.useEffect(() => {
+    if (!pos) return;
+    const off = () => setPos(null);
+    const t = setTimeout(() => window.addEventListener('pointerdown', off, true), 0);
+    return () => { clearTimeout(t); window.removeEventListener('pointerdown', off, true); };
+  }, [pos]);
+  return (
+    <>
+      <button className="rbtn dd" disabled={disabled} title={title ?? label}
+        onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setPos({ x: r.left, y: r.bottom + 2 }); }}>
+        <span className="rbtn-icon">{icon}</span>
+        <span className="rbtn-label">{label}</span>
+      </button>
+      {pos && (
+        <div className="rmenu" style={{ left: pos.x, top: pos.y }} onPointerDown={e => e.stopPropagation()}>
+          {items.map((it, i) => it === '-'
+            ? <hr key={i} />
+            : <button key={i} className={it.checked ? 'chk' : undefined} onClick={() => { setPos(null); it.onSelect(); }}>{it.label}</button>)}
+        </div>
+      )}
+    </>
+  );
+}
+
 const I = ({ children }: { children: React.ReactNode }) => (
   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{children}</svg>
 );

@@ -39,19 +39,43 @@ const Sheet={MM,
     const end=e=>{if(!sd)return;sd=null;o.onEnd();e.stopImmediatePropagation();};
     cv.addEventListener('pointerup',end,true);cv.addEventListener('pointercancel',end,true);
   },
-  /* skupina »List« v traku: gumb Prikaži/Skrij list + izbira formata in usmerjenosti */
+  /* meni (enak videz v vseh podappih): items = [[besedilo, fn, kljukica] | '-'] */
+  menu(anchor,items){
+    document.querySelectorAll('.rmenu').forEach(m=>m.remove());
+    const m=document.createElement('div');m.className='rmenu';
+    items.forEach(it=>{if(it==='-'){m.appendChild(document.createElement('hr'));return;}
+      const b=document.createElement('button');b.textContent=it[0];if(it[2])b.className='chk';
+      b.onclick=()=>{m.remove();it[1]();};m.appendChild(b);});
+    document.body.appendChild(m);
+    const r=anchor.getBoundingClientRect(),mr=m.getBoundingClientRect();
+    m.style.left=Math.max(4,Math.min(r.left,innerWidth-mr.width-6))+'px';m.style.top=Math.min(r.bottom+2,innerHeight-mr.height-6)+'px';
+    const off=e=>{if(!m.contains(e.target)){m.remove();removeEventListener('pointerdown',off,true);}};
+    setTimeout(()=>addEventListener('pointerdown',off,true),0);
+    return m;
+  },
+  /* gumb z izbirami: ikona, napis in puščica */
+  ddButton(icon,label,title,items){
+    const b=document.createElement('button');b.className='rbtn dd';b.title=title||label;
+    b.innerHTML=`<span class="rbtn-icon">${icon}</span><span class="rbtn-label">${label}</span>`;
+    b.addEventListener('click',e=>{e.stopPropagation();this.menu(b,items());});
+    return b;
+  },
+  /* skupina »List« v traku: Prikaži/Skrij list + Papir (velikost, usmerjenost) */
   mountRibbon(getPage,setPage){
     const g=document.createElement('div');g.className='ribbon-group';
-    g.innerHTML='<div class="ribbon-items"><button class="rbtn" data-k="show" title="Prikaži ali skrij list; brez lista je vse kot prej"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="1.5"/></svg></span><span class="rbtn-label">Skrij list</span></button>'
-      +'<div class="rbtn" style="cursor:default;gap:3px"><select data-k="size" title="Velikost lista" style="font-size:12px;padding:2px 4px;min-width:62px">'+Object.keys(SIZES).map(k=>`<option value="${k}">${k}</option>`).join('')+'</select>'
-      +'<select data-k="orient" title="Usmerjenost lista" style="font-size:12px;padding:2px 4px;min-width:62px"><option value="portrait">Pokončno</option><option value="landscape">Ležeče</option></select><span class="rbtn-label">Format</span></div></div><div class="ribbon-group-label">List</div>';
+    const svg=(p)=>`<svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">${p}</svg>`;
+    const sh=document.createElement('button');sh.className='rbtn';sh.title='Prikaži ali skrij list; brez lista je vse kot prej';
+    sh.innerHTML=`<span class="rbtn-icon">${svg('<rect x="6" y="3" width="12" height="18" rx="1.5"/>')}</span><span class="rbtn-label">Skrij list</span>`;
+    const pp=this.ddButton(svg('<rect x="5" y="3" width="14" height="18" rx="1.5"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/>'),'Papir','Velikost in usmerjenost lista',()=>{
+      const p=getPage();
+      return Object.keys(SIZES).map(k=>[k,()=>{setPage({...getPage(),size:k});refresh();},p.size===k]).concat(['-',['Pokončno',()=>{setPage({...getPage(),orient:'portrait'});refresh();},p.orient==='portrait'],['Ležeče',()=>{setPage({...getPage(),orient:'landscape'});refresh();},p.orient==='landscape']]);});
+    const items=document.createElement('div');items.className='ribbon-items';items.append(sh,pp);
+    const lb=document.createElement('div');lb.className='ribbon-group-label';lb.textContent='List';
+    g.append(items,lb);
     document.querySelector('.ribbon-body').appendChild(g);
-    const sh=g.querySelector('[data-k=show]'),sz=g.querySelector('[data-k=size]'),or=g.querySelector('[data-k=orient]');
     const refresh=()=>{const p=getPage();sh.classList.toggle('on',p.show);sh.querySelector('.rbtn-label').textContent=p.show?'Skrij list':'Prikaži list';
-      sz.value=p.size;or.value=p.orient;sz.disabled=or.disabled=!p.show;};
+      pp.disabled=!p.show;pp.querySelector('.rbtn-label').textContent='Papir '+p.size;};
     sh.addEventListener('click',()=>{const p=getPage();setPage({...p,show:!p.show});refresh();});
-    sz.addEventListener('change',()=>{setPage({...getPage(),size:sz.value});refresh();});
-    or.addEventListener('change',()=>{setPage({...getPage(),orient:or.value});refresh();});
     refresh();return {refresh};
   },
   /* tisk: render(scale) vrne platno z listom; natisne se samo list v pravi velikosti */

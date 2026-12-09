@@ -6,7 +6,7 @@ import DataTable from '@/components/DataTable';
 import Controls from '@/components/Controls';
 import GraphPreview from '@/components/GraphPreview';
 import AiGraph from '@/components/AiGraph';
-import { Ribbon, RibbonGroup, RibbonButton, Icons } from '@/components/Ribbon';
+import { Ribbon, RibbonGroup, RibbonButton, RibbonDropdown, Icons } from '@/components/Ribbon';
 import { composeSvg, svgToPng, downloadPng } from '@/utils/svgGenerator';
 import { getSavedGraphs, saveGraph, deleteGraph, getGraphNames } from '@/utils/storage';
 import { optimizeAxes, autoFitAxes, getGridMode, hideXNumbers, hideYNumbers } from '@/utils/graphCalculations';
@@ -328,20 +328,13 @@ export default function GraphDoc({ docId, visible }: { docId: string; visible: b
               <RibbonGroup label="List">
                 <RibbonButton icon={Icons.size} label={config.page_hidden ? 'Prikaži list' : 'Skrij list'} active={!config.page_hidden}
                   onClick={() => handleUpdatePanel(0, { page_hidden: !config.page_hidden })} title="Prikaži ali skrij list (A4 …); brez lista se graf prikaže in natisne samostojno" />
-                <div className="rbtn" style={{ cursor: 'default', gap: 3 }}>
-                  <select value={getPage(config).size} disabled={!!config.page_hidden} title="Velikost lista"
-                    onChange={e => handleUpdatePanel(0, { page_size: e.target.value as PageSize, pos_x: undefined, pos_y: undefined })}
-                    style={{ fontSize: 12, padding: '2px 4px', minWidth: 62 }}>
-                    {PAGE_SIZES.map(sz => <option key={sz} value={sz}>{sz}</option>)}
-                  </select>
-                  <select value={getPage(config).orient} disabled={!!config.page_hidden} title="Usmerjenost lista"
-                    onChange={e => handleUpdatePanel(0, { page_orient: e.target.value as 'portrait' | 'landscape' })}
-                    style={{ fontSize: 12, padding: '2px 4px', minWidth: 62 }}>
-                    <option value="portrait">Pokončno</option>
-                    <option value="landscape">Ležeče</option>
-                  </select>
-                  <span className="rbtn-label">Format</span>
-                </div>
+                <RibbonDropdown icon={Icons.size} label={`Papir ${getPage(config).size}`} disabled={!!config.page_hidden} title="Velikost in usmerjenost lista"
+                  items={[
+                    ...PAGE_SIZES.map(sz => ({ label: sz, checked: getPage(config).size === sz, onSelect: () => handleUpdatePanel(0, { page_size: sz as PageSize, pos_x: undefined, pos_y: undefined }) })),
+                    '-' as const,
+                    { label: 'Pokončno', checked: getPage(config).orient === 'portrait', onSelect: () => handleUpdatePanel(0, { page_orient: 'portrait' }) },
+                    { label: 'Ležeče', checked: getPage(config).orient === 'landscape', onSelect: () => handleUpdatePanel(0, { page_orient: 'landscape' }) },
+                  ]} />
               </RibbonGroup>
               <RibbonGroup label="Mreža">
                 {([['both', 'Obe', Icons.gridBoth], ['vertical', 'Navpična', Icons.gridV], ['horizontal', 'Vodoravna', Icons.gridH], ['none', 'Brez', Icons.gridNone]] as [GridMode, string, React.ReactNode][]).map(([m, l, ic]) => (
