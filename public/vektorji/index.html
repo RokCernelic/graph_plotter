@@ -52,7 +52,7 @@ input:focus,select:focus{outline:none;border-color:var(--forest);box-shadow:0 0 
     </section>
     <section>
       <h2>Merilo</h2>
-      <div class="row"><label for="perVal">Vrednost enega kvadratka</label><input type="number" id="perVal" min="0.001" step="any" value="1"></div>
+      <div class="row"><label for="perVal">Vrednost enega kvadratka mreže</label><input type="number" id="perVal" min="0.001" step="any" value="1"></div>
       </section>
     <section>
       <h2>Meritve</h2>
@@ -69,7 +69,7 @@ input:focus,select:focus{outline:none;border-color:var(--forest);box-shadow:0 0 
 <script>
 (function(){
 const $=id=>document.getElementById(id);
-const GRID=20, DOC=new URLSearchParams(location.search).get('doc')||'main';
+const GRID=96/25.4*5, DOC=new URLSearchParams(location.search).get('doc')||'main';
 const SAVE_KEY='vektorji-stanje-v1'+(DOC==='main'?'':'-'+DOC), LIB_KEY='vektorji-naloge-v1';
 const cv=$('cv'), ctx=cv.getContext('2d'), stage=$('stage');
 let W=0,H=0,dpr=1;
@@ -88,7 +88,7 @@ function undo(){if(!undoSt.length)return;redoSt.push(ser());load(undoSt.pop());s
 function redo(){if(!redoSt.length)return;undoSt.push(ser());load(redoSt.pop());save();syncHist();draw();}
 function syncHist(){$('undoBtn').disabled=!undoSt.length;$('redoBtn').disabled=!redoSt.length;}
 function save(){try{localStorage.setItem(SAVE_KEY,ser());}catch(_){}}
-function syncUI(){if(ribbonPage)ribbonPage.refresh();$('perVal').value=scale.per;$('cmVal').value=perCm();syncPreset();$('unitVal').value=scale.unit;
+function syncUI(){if(ribbonPage)ribbonPage.refresh();$('perVal').value=perCell();$('cmVal').value=perCm();syncPreset();$('unitVal').value=scale.unit;
   [['optSnap','snap'],['optGrid','grid'],['optVals','vals'],['optComps','comps'],['optHid','showHid'],['optLabs','labs']].forEach(([i,k])=>$(i).checked=k==='labs'?opts.labs!==false:!!opts[k]);
   updateZoom();refreshPanel();}
 
@@ -96,7 +96,8 @@ function syncUI(){if(ribbonPage)ribbonPage.refresh();$('perVal').value=scale.per
 const S=()=>GRID*view.z;
 const tx=x=>view.x+x*S(), ty=y=>view.y-y*S();
 const fx=px=>(px-view.x)/S(), fy=py=>(view.y-py)/S();
-const gstep=()=>opts.gmm?opts.gmm*96/25.4/GRID:1;
+const gstep=()=>(opts.gmm||5)/5;
+const perCell=()=>Math.round(scale.per*gstep()*1e4)/1e4;
 const snapv=v=>{if(!opts.snap)return Math.round(v*100)/100;const s=gstep();return Math.round(Math.round(v/s)*s*1e6)/1e6;};
 const len=v=>Math.hypot(v.x2-v.x1,v.y2-v.y1);
 function distSeg(px,py,v){const ax=tx(v.x1),ay=ty(v.y1),bx=tx(v.x2),by=ty(v.y2);const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;
@@ -323,11 +324,11 @@ $('lblVal').addEventListener('change',()=>record());
 function refreshPanelPartial(){}
 $('colVal').addEventListener('change',e=>{const v=vecs.find(q=>q.id===sel[0]);if(v){record();v.color=e.target.value;refreshPanel();draw();}});
 $('dashVal').addEventListener('change',e=>{const v=vecs.find(q=>q.id===sel[0]);if(v){record();v.dash=e.target.checked;draw();}});
-$('perVal').addEventListener('input',e=>{const n=parseFloat(String(e.target.value).replace(',','.'));if(n>0){scale.per=n;$('cmVal').value=perCm();syncPreset();save();refreshPanel();draw();}});
-$('cmVal').addEventListener('input',e=>{const n=parseFloat(String(e.target.value).replace(',','.'));if(n>0){scale.per=n*GRID/CMPX;$('perVal').value=Math.round(scale.per*1e4)/1e4;syncPreset();save();refreshPanel();draw();}});
+$('perVal').addEventListener('input',e=>{const n=parseFloat(String(e.target.value).replace(',','.'));if(n>0){scale.per=n/gstep();$('cmVal').value=perCm();syncPreset();save();refreshPanel();draw();}});
+$('cmVal').addEventListener('input',e=>{const n=parseFloat(String(e.target.value).replace(',','.'));if(n>0){scale.per=n*GRID/CMPX;$('perVal').value=perCell();syncPreset();save();refreshPanel();draw();}});
 $('unitVal').addEventListener('input',e=>{scale.unit=e.target.value;save();refreshPanel();draw();});
 [['optSnap','snap'],['optGrid','grid'],['optVals','vals'],['optComps','comps'],['optHid','showHid'],['optLabs','labs']].forEach(([i,k])=>$(i).addEventListener('change',e=>{opts[k]=e.target.checked;save();draw();}));
-$('gridCaret').addEventListener('click',e=>{e.stopPropagation();const cur=opts.gmm||0;Sheet.menu($('gridCaret'),[['Privzeta',0],['2 mm',2],['5 mm',5],['1 cm',10],['2 cm',20]].map(([t,v])=>[t,()=>{opts.gmm=v;save();draw();},cur===v]));});
+$('gridCaret').addEventListener('click',e=>{e.stopPropagation();const cur=opts.gmm||5;Sheet.menu($('gridCaret'),[['2 mm',2],['5 mm',5],['1 cm',10],['2 cm',20]].map(([t,v])=>[t,()=>{opts.gmm=v;$('perVal').value=perCell();save();refreshPanel();draw();},cur===v]));});
 $('precBtn').addEventListener('click',e=>{e.stopPropagation();const cur=opts.prec==null?2:opts.prec;Sheet.menu($('precBtn'),[['0',0],['0,1',1],['0,01',2],['0,001',3]].map(([t,v])=>[t,()=>{opts.prec=v;save();refreshPanel();draw();},cur===v]));});
 $('optPrint').addEventListener('change',e=>{opts.print=e.target.checked;draw();});
 
