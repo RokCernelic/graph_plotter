@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState, useRef, useCallback, useEffect } from 'react';
 import { GraphConfig, TextNote } from '@/types';
-import { generateGraphSVG, getDefaultLabelPositions, getLabelPositions, getContentBounds, svgToPng, AXIS_LABEL_FS } from '@/utils/svgGenerator';
+import { generateGraphSVG, getDefaultLabelPositions, getLabelPositions, getContentBounds, AXIS_LABEL_FS } from '@/utils/svgGenerator';
 import { CM_TO_PX, getGraphDimensions, getScaleInfo, generateTicks } from '@/utils/graphCalculations';
 
 interface GraphPreviewProps {
@@ -12,6 +12,8 @@ interface GraphPreviewProps {
   onAddPoints: (seriesId: string, pts: Array<{ x: number; y: number }>) => void;
   onMovePoint: (seriesId: string, pointId: string, x: number, y: number) => void;
   onDeletePoint: (seriesId: string, pointId: string) => void;
+  textMode: boolean;
+  setTextMode: (v: boolean | ((m: boolean) => boolean)) => void;
 }
 
 const PREVIEW_MAX = 640;
@@ -263,7 +265,7 @@ function DraggableLabel({ text, svgX, svgY, displayScale, isXLabel, weight = 600
   );
 }
 
-export default function GraphPreview({ config, onUpdateConfig, activeSeries, onAddPoints, onMovePoint, onDeletePoint }: GraphPreviewProps) {
+export default function GraphPreview({ config, onUpdateConfig, activeSeries, onAddPoints, onMovePoint, onDeletePoint, textMode, setTextMode }: GraphPreviewProps) {
   const svgString = useMemo(() => generateGraphSVG(config, false, true), [config]);
   const bounds = useMemo(() => getContentBounds(config), [config]);
   const printSvg = useMemo(() => generateGraphSVG(config, true), [config]);
@@ -273,19 +275,7 @@ export default function GraphPreview({ config, onUpdateConfig, activeSeries, onA
   const [menu, setMenu] = useState<MenuState>(null);
   const [drawLine, setDrawLine] = useState<{ x1: number; y1: number; x2: number; y2: number; helper: boolean } | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const [textMode, setTextMode] = useState(false);
-  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
 
-  const copyImage = async () => {
-    try {
-      // the promise goes straight into ClipboardItem so Safari still treats this as a user click
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': svgToPng(printSvg, 3) })]);
-      setCopyState('copied');
-    } catch {
-      setCopyState('failed');
-    }
-    setTimeout(() => setCopyState('idle'), 2500);
-  };
   const [newTextId, setNewTextId] = useState<string | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
 
@@ -483,22 +473,6 @@ export default function GraphPreview({ config, onUpdateConfig, activeSeries, onA
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <button
-            className="btn btn-primary"
-            style={{ padding: '3px 8px', fontSize: 11, marginRight: 6, whiteSpace: 'nowrap' }}
-            onClick={copyImage}
-            title="Kopiraj graf kot sliko v odložišče"
-          >
-            {copyState === 'copied' ? 'Kopirano ✓' : copyState === 'failed' ? 'Ni uspelo' : 'Kopiraj graf'}
-          </button>
-          <button
-            className="btn btn-secondary"
-            style={{ padding: '3px 8px', fontSize: 11, marginRight: 6, ...(textMode ? { background: 'var(--forest)', color: 'white' } : {}) }}
-            onClick={() => setTextMode(m => !m)}
-            title="Besedilo: klikni na graf, da dodaš besedilo"
-          >
-            T Besedilo
-          </button>
           <button className="btn btn-secondary" style={{ padding: '3px 8px', fontSize: 11 }}
             onClick={() => setZoom(z => Math.max(0.5, z - 0.25))}>−</button>
           <span style={{ fontSize: 11, color: 'var(--muted)', minWidth: 36, textAlign: 'center' }}>

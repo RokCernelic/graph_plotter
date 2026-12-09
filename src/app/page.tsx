@@ -7,8 +7,10 @@ import Controls from '@/components/Controls';
 import GraphPreview from '@/components/GraphPreview';
 import SaveLoad from '@/components/SaveLoad';
 import AiGraph from '@/components/AiGraph';
+import { Ribbon, RibbonGroup, RibbonButton, Icons } from '@/components/Ribbon';
 import { generateGraphSVG, svgToPng, downloadPng } from '@/utils/svgGenerator';
-import { autoFitAxes } from '@/utils/graphCalculations';
+import { autoFitAxes, getGridMode, hideXNumbers, hideYNumbers } from '@/utils/graphCalculations';
+import type { GridMode } from '@/types';
 
 export default function Home() {
   const [config, setConfigState] = useState<GraphConfig>(DEFAULT_GRAPH_CONFIG);
@@ -66,6 +68,19 @@ export default function Home() {
   const [restored, setRestored] = useState(false);
   const [tab, setTab] = useState<'graf' | 'optika'>('graf');
   const [optikaOpened, setOptikaOpened] = useState(false);
+  const [ribbonTab, setRibbonTab] = useState('graf');
+  const [textMode, setTextMode] = useState(false);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const copyGraph = async () => {
+    try {
+      // the promise goes straight into ClipboardItem so Safari still treats this as a user click
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': svgToPng(generateGraphSVG(config, true), 3) })]);
+      setCopyState('copied');
+    } catch {
+      setCopyState('failed');
+    }
+    setTimeout(() => setCopyState('idle'), 2500);
+  };
   const selectTab = (t: 'graf' | 'optika') => {
     setTab(t);
     if (t === 'optika') setOptikaOpened(true);
@@ -272,75 +287,79 @@ export default function Home() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: 'var(--surface)' }}>
 
-      {/* Top header */}
+      {/* App bar: logo + document tabs */}
       <header className="no-print" style={{
-        background: 'var(--canvas)',
+        background: 'var(--surface)',
         borderBottom: '1px solid var(--hairline)',
-        padding: '0 24px',
-        height: 52,
+        padding: '0 14px',
+        height: 40,
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
+        alignItems: 'flex-end',
+        gap: 14,
         flexShrink: 0,
-        boxShadow: 'var(--shadow-sm)',
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{
-            width: 28, height: 28, borderRadius: 6,
-            background: 'var(--forest)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: '100%' }}>
+          <div style={{ width: 22, height: 22, borderRadius: 5, background: 'var(--forest)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
               <polyline points="1,12 4,7 7,9 10,4 13,6" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </div>
-          <span style={{ fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>Grafikograf</span>
-          <span style={{ color: 'var(--hairline)', margin: '0 4px' }}>|</span>
-          <span style={{ fontSize: 12, color: 'var(--muted)' }}>Fizika — razredi 8 in 9</span>
-          <div role="tablist" style={{ display: 'flex', gap: 4, marginLeft: 16 }}>
-            {([['graf', 'Grafi'], ['optika', 'Optika']] as const).map(([id, label]) => (
-              <button
-                key={id}
-                role="tab"
-                aria-selected={tab === id}
-                onClick={() => selectTab(id)}
-                style={{
-                  padding: '6px 14px', fontSize: 13, fontWeight: tab === id ? 600 : 500, cursor: 'pointer',
-                  borderRadius: 'var(--r-sm)',
-                  border: `1px solid ${tab === id ? 'var(--forest)' : 'var(--hairline)'}`,
-                  background: tab === id ? 'var(--forest)' : 'transparent',
-                  color: tab === id ? 'white' : 'var(--body)',
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <span style={{ fontWeight: 600, fontSize: 14, color: 'var(--ink)' }}>Grafikograf</span>
         </div>
-        <div style={{ display: tab === 'graf' ? 'flex' : 'none', gap: 8 }}>
-          <button className="btn btn-secondary no-print" onClick={undo} disabled={!flags.undo} title="Razveljavi (Ctrl/⌘ + Z)">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="9,14 4,9 9,4" /><path d="M20 20v-7a4 4 0 0 0-4-4H4" />
-            </svg>
-          </button>
-          <button className="btn btn-secondary no-print" onClick={redo} disabled={!flags.redo} title="Uveljavi (Ctrl/⌘ + Shift + Z)">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="15,14 20,9 15,4" /><path d="M4 20v-7a4 4 0 0 1 4-4h12" />
-            </svg>
-          </button>
-          <button className="btn btn-secondary no-print" onClick={() => window.print()}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <polyline points="6,9 6,2 18,2 18,9" /><path d="M6,18H4a2,2,0,0,1-2-2V11a2,2,0,0,1,2-2H20a2,2,0,0,1,2,2v5a2,2,0,0,1-2,2H18" /><rect x="6" y="14" width="12" height="8" />
-            </svg>
-            Natisni
-          </button>
-          <button className="btn btn-primary no-print" onClick={handleExportPng}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7,10 12,15 17,10" /><line x1="12" y1="15" x2="12" y2="3" />
-            </svg>
-            Preuzmi PNG
-          </button>
+        <div role="tablist" style={{ display: 'flex', gap: 2, height: 32 }}>
+          {([['graf', 'Grafi'], ['optika', 'Optika']] as const).map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={tab === id} className={`appbar-tab${tab === id ? ' on' : ''}`} onClick={() => selectTab(id)}>
+              {label}
+            </button>
+          ))}
         </div>
+        <span style={{ fontSize: 12, color: 'var(--muted)', alignSelf: 'center', marginLeft: 'auto' }}>Fizika — razredi 8 in 9</span>
       </header>
+
+      {tab === 'graf' && (
+        <Ribbon
+          tabs={[{ id: 'graf', label: 'Graf' }, { id: 'osi', label: 'Osi' }]}
+          active={ribbonTab}
+          onTab={setRibbonTab}
+        >
+          {ribbonTab === 'graf' ? (
+            <>
+              <RibbonGroup label="Uredi">
+                <RibbonButton icon={Icons.undo} label="Razveljavi" onClick={undo} disabled={!flags.undo} title="Razveljavi (Ctrl/⌘ + Z)" />
+                <RibbonButton icon={Icons.redo} label="Uveljavi" onClick={redo} disabled={!flags.redo} title="Uveljavi (Ctrl/⌘ + Shift + Z)" />
+              </RibbonGroup>
+              <RibbonGroup label="Vstavi">
+                <RibbonButton icon={Icons.series} label="Nova serija" onClick={handleAddSeries} />
+                <RibbonButton icon={Icons.text} label="Besedilo" active={textMode} onClick={() => setTextMode(m => !m)} title="Besedilo: klikni na graf, da dodaš besedilo" />
+              </RibbonGroup>
+              <RibbonGroup label="Mreža">
+                {([['both', 'Obe', Icons.gridBoth], ['vertical', 'Navpična', Icons.gridV], ['horizontal', 'Vodoravna', Icons.gridH], ['none', 'Brez', Icons.gridNone]] as [GridMode, string, React.ReactNode][]).map(([m, l, ic]) => (
+                  <RibbonButton key={m} icon={ic} label={l} active={getGridMode(config) === m} onClick={() => handleUpdateConfig({ grid_mode: m, hide_grid: false })} />
+                ))}
+              </RibbonGroup>
+              <RibbonGroup label="Velikost">
+                {([['8×8', 8, 8], ['10×10', 10, 10], ['12×8', 12, 8], ['15×10', 15, 10]] as [string, number, number][]).map(([l, w, h]) => (
+                  <RibbonButton key={l} icon={Icons.size} label={l} active={config.width_cm === w && config.height_cm === h} onClick={() => handleUpdateConfig({ width_cm: w, height_cm: h })} />
+                ))}
+              </RibbonGroup>
+              <RibbonGroup label="Izvoz">
+                <RibbonButton icon={Icons.copy} label={copyState === 'copied' ? 'Kopirano ✓' : copyState === 'failed' ? 'Ni uspelo' : 'Kopiraj graf'} onClick={copyGraph} title="Kopiraj graf kot sliko v odložišče" accent />
+                <RibbonButton icon={Icons.download} label="Prenesi PNG" onClick={handleExportPng} accent />
+                <RibbonButton icon={Icons.print} label="Natisni" onClick={() => window.print()} />
+              </RibbonGroup>
+            </>
+          ) : (
+            <>
+              <RibbonGroup label="Številke na oseh">
+                <RibbonButton icon={Icons.noNumX} label="Brez številk X" active={hideXNumbers(config)}
+                  onClick={() => handleUpdateConfig({ hide_x_numbers: !hideXNumbers(config), hide_y_numbers: hideYNumbers(config), hide_numbers: undefined })} />
+                <RibbonButton icon={Icons.noNumY} label="Brez številk Y" active={hideYNumbers(config)}
+                  onClick={() => handleUpdateConfig({ hide_y_numbers: !hideYNumbers(config), hide_x_numbers: hideXNumbers(config), hide_numbers: undefined })} />
+              </RibbonGroup>
+            </>
+          )}
+        </Ribbon>
+      )}
 
       {/* Body: sidebar + main */}
       <div style={{ display: tab === 'graf' ? 'flex' : 'none', flex: 1, overflow: 'hidden' }}>
@@ -382,7 +401,7 @@ export default function Home() {
         {/* Main graph area */}
         <main style={{ flex: 1, overflow: 'auto', padding: 32, display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
           {/* client-only: crop uses measured text widths, which the server cannot reproduce */}
-          {restored && <GraphPreview config={config} onUpdateConfig={handleUpdateConfig} activeSeries={activeSeries} onAddPoints={handleAddPoints} onMovePoint={handleMovePoint} onDeletePoint={handleDeletePoint} />}
+          {restored && <GraphPreview config={config} onUpdateConfig={handleUpdateConfig} activeSeries={activeSeries} onAddPoints={handleAddPoints} onMovePoint={handleMovePoint} onDeletePoint={handleDeletePoint} textMode={textMode} setTextMode={setTextMode} />}
         </main>
       </div>
 

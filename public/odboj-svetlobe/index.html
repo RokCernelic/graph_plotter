@@ -135,19 +135,43 @@ input[type=text],input[type=number],select{background:#1b1e28;color:var(--ink);b
 .drawer button.pri{background:#2563eb;color:#fff;border-color:#2563eb}
 .drawer .muted,.drawer .hint{color:#475569}
 .legend{color:#334155}
+
+/* Ribbon (SolidCraft) */
+body{background:var(--bg)}
+.ribbon{background:#1b1e28;border-bottom:1px solid var(--line);padding:6px 10px 8px;flex:none}
+.ribbon-tabs{display:flex;gap:2px;margin-bottom:6px}
+.ribbon-tab{border:0;border-radius:5px;background:transparent;color:#c9cfdb;padding:3px 12px;font-size:13px}
+.ribbon-tab:hover{background:#2a3040;border:0}
+.ribbon-tab.on{background:#2a4a7f;color:#8cb8ff;font-weight:500}
+.ribbon-body{display:flex;background:#262b38;border:1px solid var(--line);border-radius:10px;padding:6px 4px 4px;overflow-x:auto}
+.ribbon-body[hidden]{display:none}
+.ribbon-group{display:flex;flex-direction:column;align-items:center;padding:0 8px;border-right:1px solid var(--line)}
+.ribbon-group:last-child{border-right:0}
+.ribbon-items{display:flex;gap:2px;flex:1;align-items:stretch}
+.ribbon-group-label{font-size:11px;color:#8f98ab;padding-top:4px;white-space:nowrap}
+.ribbon .palette{flex-direction:row;gap:2px}
+.rbtn,.ribbon .tool{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:58px;padding:6px 8px;border:1px solid transparent;border-radius:7px;background:transparent;color:#c9cfdb;cursor:pointer;font-size:12px;line-height:1.15;text-align:center;white-space:nowrap}
+.rbtn:hover:not(:disabled),.ribbon .tool:hover,.ribbon .tool:focus-visible{background:#2f3646;border-color:#3a4152}
+.rbtn:disabled{opacity:.35;cursor:not-allowed}
+.rbtn .ri{width:26px;height:26px;color:#5593f8}
+.rbtn-icon{display:flex}.rbtn-label{font-size:12px}
+.rbtn.tog input{position:absolute;opacity:0;pointer-events:none;width:0;height:0}
+.rbtn.tog{position:relative}
+.rbtn.tog:has(input:checked){background:#2a4a7f;border-color:#2f7df6;color:#fff}
+.ribbon .tool svg{width:44px;height:30px;background:#f3f5f9;border-radius:5px;padding:2px}
+.ribbon .tool{cursor:grab;max-width:92px;white-space:normal}
+.app{grid-template-columns:minmax(0,1fr) 290px !important}
+aside{background:#262b38;border-color:#3a4152}
 </style>
 </head>
 <body>
-<header>
-  <h1>Odboj in lom svetlobe</h1>
-  <p>Povleci elemente na platno in spreminjaj smer žarka. Pri odboju velja α = β, pri lomu n₁·sin α = n₂·sin β.</p>
-</header>
-
-<div class="app">
-  <aside class="left">
-    <section>
-      <h2>Elementi</h2>
-      <div class="palette">
+<div class="ribbon">
+  <div class="ribbon-tabs" role="tablist">
+    <button class="ribbon-tab on" data-rtab="el" role="tab">Elementi</button>
+    <button class="ribbon-tab" data-rtab="pr" role="tab">Prikaz</button>
+  </div>
+  <div class="ribbon-body" data-rpanel="el">
+    <div class="ribbon-group"><div class="ribbon-items palette">
         <div class="tool" data-kind="source" tabindex="0" role="button" aria-label="Dodaj izvir svetlobe">
           <svg viewBox="0 0 64 44"><circle cx="14" cy="22" r="8" fill="#ffd84a" stroke="#f59e0b" stroke-width="2"/><path d="M26 22H56" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/><path d="M49 14l8 8-8 8" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
           Izvir svetlobe
@@ -188,15 +212,23 @@ input[type=text],input[type=number],select{background:#1b1e28;color:var(--ink);b
           <svg viewBox="0 0 64 44"><rect x="14" y="8" width="36" height="28" fill="#334155" stroke="#94a3b8" stroke-width="3"/><path d="M14 28L28 8M14 36L36 8M24 36L46 8M36 36L50 16" stroke="#64748b" stroke-width="2"/></svg>
           Ovira (neodbojna)
         </div>
-      </div>
+    </div><div class="ribbon-group-label">Vstavi (povleci na platno)</div></div>
+    <div class="ribbon-group"><div class="ribbon-items"><button class="rbtn" id="undoBtn" disabled title="Razveljavi"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,14 4,9 9,4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg></span><span class="rbtn-label">Razveljavi</span></button><button class="rbtn" id="redoBtn" disabled title="Uveljavi"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,14 20,9 15,4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg></span><span class="rbtn-label">Uveljavi</span></button></div><div class="ribbon-group-label">Uredi</div></div>
+    <div class="ribbon-group"><div class="ribbon-items"><button class="rbtn" id="tasksBtn"  title="Naloge"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></span><span class="rbtn-label">Naloge</span></button><button class="rbtn" id="demoBtn"  title="Primer"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="6,4 20,12 6,20"/></svg></span><span class="rbtn-label">Primer</span></button><button class="rbtn" id="clearBtn"  title="Počisti vse"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="3,6 21,6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></span><span class="rbtn-label">Počisti vse</span></button><button class="rbtn" id="copyBtn"  title="Kopiraj sliko"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span><span class="rbtn-label">Kopiraj sliko</span></button></div><div class="ribbon-group-label">Datoteka</div></div>
+  </div>
+  <div class="ribbon-body" data-rpanel="pr" hidden>
+    <div class="ribbon-group"><div class="ribbon-items"><label class="rbtn tog" title="Kot in pravokotnica"><input type="checkbox" id="optAng" checked><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L20 20"/><path d="M4 20L16 6"/><path d="M10 20a6 6 0 0 0-1.5-4"/></svg></span><span class="rbtn-label">Kot in pravokotnica</span></label><label class="rbtn tog" title="Skrij vrednosti kotov"><input type="checkbox" id="optHide"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10 10 0 0 1 12 20C5 20 1 12 1 12a18 18 0 0 1 5-5.9"/><line x1="1" y1="1" x2="23" y2="23"/><path d="M9.9 4.2A9 9 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.2 3.2"/></svg></span><span class="rbtn-label">Skrij vrednosti kotov</span></label><label class="rbtn tog" title="Pripni na mrežo"><input type="checkbox" id="optSnap"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="1.5"/><circle cx="12" cy="6" r="1.5"/><circle cx="18" cy="6" r="1.5"/><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="18" cy="12" r="1.5"/><circle cx="6" cy="18" r="1.5"/><circle cx="12" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg></span><span class="rbtn-label">Pripni na mrežo</span></label></div><div class="ribbon-group-label">Koti in mreža</div></div>
+    <div class="ribbon-group"><div class="ribbon-items"><label class="rbtn tog" title="Prikaži skrite elemente"><input type="checkbox" id="optShowHid"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="rbtn-label">Prikaži skrite elemente</span></label><label class="rbtn tog" title="Razklon ×5"><input type="checkbox" id="optDisp"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18a9 9 0 0 1 18 0"/><path d="M7 18a5 5 0 0 1 10 0"/></svg></span><span class="rbtn-label">Razklon ×5</span></label><label class="rbtn tog" title="Pogled za tisk"><input type="checkbox" id="optPrint"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="14,3 14,9 20,9"/></svg></span><span class="rbtn-label">Pogled za tisk</span></label></div><div class="ribbon-group-label">Prikaz</div></div>
+  </div>
+</div>
 
-    </section>
-  </aside>
+<div class="app">
+  
 
   <div class="stage" id="stage">
     <canvas id="cv"></canvas>
     <div class="linkmsg" id="linkMsg" hidden></div>
-    <div class="histbar"><button id="tasksBtn" title="Shranjene naloge">☰ Naloge</button><button id="undoBtn" title="Razveljavi (Cmd/Ctrl+Z)" disabled>↶ Razveljavi</button><button id="redoBtn" title="Uveljavi (Cmd/Ctrl+Shift+Z)" disabled>↷ Uveljavi</button></div>
+    
     <div class="drawer" id="drawer" hidden>
       <div class="dh"><b>Naloge</b><button id="drawerClose" aria-label="Zapri">✕</button></div>
       <div class="cur" id="curInfo"></div>
@@ -303,27 +335,13 @@ input[type=text],input[type=number],select{background:#1b1e28;color:var(--ink);b
       <button id="delBtn" class="danger">Izbriši element</button>
     </section>
 
-    <section>
-      <h2>Prikaz</h2>
-      <label class="chk"><input type="checkbox" id="optAng" checked> Vpadna pravokotnica in koti</label>
-      <label class="chk"><input type="checkbox" id="optHide"> Skrij vrednosti kotov (napovej jih!)</label>
-      <label class="chk"><input type="checkbox" id="optSnap"> Pripni na mrežo</label>
-      <label class="chk"><input type="checkbox" id="optShowHid"> Prikaži vse skrite elemente (dele žarkov, kote, izvire)</label>
-      <label class="chk"><input type="checkbox" id="optDisp"> Povečaj razklon barv ×5 (bolj vidna mavrica)</label>
-      <label class="chk"><input type="checkbox" id="optPrint"> Pogled za tisk (brez mreže in ročic)</label>
-    </section>
 
     <section>
       <h2>Meritve</h2>
       <div id="readout"></div>
     </section>
 
-    <section class="btns">
-      <button id="demoBtn">Primer</button>
-      <button id="clearBtn" class="danger">Počisti vse</button>
-      <button id="copyBtn">Kopiraj sliko</button>
-      <span id="copyMsg" class="muted" style="font-size:12.5px;flex-basis:100%"></span>
-    </section>
+    <section><span id="copyMsg" class="muted" style="font-size:12.5px"></span></section>
     <section>
       <details class="help"><summary>Navodila</summary><p class="hint">Element povleci na platno (žarek med točkama pa klikni). Na platnu ga premikaš z vlečenjem, krajišča in ročice pa spreminjajo dolžino, smer in ukrivljenost. Klik na žarek odpre možnost navideznega žarka, desni klik na odsek žarka pa ga skrije. Element »Napis« doda poljubno besedilo (dvojni klik ga uredi). Napise (kote, imena) lahko premakneš z vlečenjem, dvojni klik jih vrne nazaj. Izbran element zavrtiš s krožno ročico. Kolešček miške (ali ščipanje) povečuje, vlečenje praznega mesta ali vlečenje z desnim (ali srednjim) gumbom miške pa premika pogled. Desni klik brez premika odpre meni.</p></details>
     </section>
@@ -1283,13 +1301,14 @@ function redo(){if(!redoSt.length)return;undoSt.push(ser());restore(redoSt.pop()
 function updHistBtns(){$('undoBtn').disabled=!undoSt.length;$('redoBtn').disabled=!redoSt.length;}
 /* spremembe v stranski plošči: posnetek pred spremembo, tipkanje v istem polju se združi */
 function asideCapture(e){
+  if(e.target.closest&&e.target.closest('#undoBtn,#redoBtn,#tasksBtn,.tool'))return;
   const el=e.target, prev=ser(), now=Date.now();
   if((e.type==='input')&&lastRec.el===el&&now-lastRec.t<1500){lastRec.t=now;return;}
   setTimeout(()=>{const before=undoSt.length;record(prev);if(undoSt.length>before)lastRec={el,t:Date.now()};},0);
 }
-document.querySelectorAll('aside').forEach(a=>a.addEventListener('input',asideCapture,true));
-document.querySelectorAll('aside').forEach(a=>a.addEventListener('change',e=>{if(e.target.tagName!=='TEXTAREA'&&e.target.type!=='text'&&e.target.type!=='number')asideCapture(e);},true));
-document.querySelectorAll('aside').forEach(a=>a.addEventListener('click',e=>{if(e.target.closest('button'))asideCapture(e);},true));
+document.querySelectorAll('aside,.ribbon').forEach(a=>a.addEventListener('input',asideCapture,true));
+document.querySelectorAll('aside,.ribbon').forEach(a=>a.addEventListener('change',e=>{if(e.target.tagName!=='TEXTAREA'&&e.target.type!=='text'&&e.target.type!=='number')asideCapture(e);},true));
+document.querySelectorAll('aside,.ribbon').forEach(a=>a.addEventListener('click',e=>{if(e.target.closest('button'))asideCapture(e);},true));
 $('undoBtn').addEventListener('click',undo);
 $('redoBtn').addEventListener('click',redo);
 
@@ -1812,6 +1831,11 @@ new ResizeObserver(resize).observe(stage);
 window.addEventListener('resize',resize);
 resize();
 })();
+
+document.querySelectorAll('.ribbon-tab').forEach(t=>t.addEventListener('click',()=>{
+  document.querySelectorAll('.ribbon-tab').forEach(x=>x.classList.toggle('on',x===t));
+  document.querySelectorAll('[data-rpanel]').forEach(p=>p.hidden=p.dataset.rpanel!==t.dataset.rtab);
+}));
 </script>
 </body>
 </html>

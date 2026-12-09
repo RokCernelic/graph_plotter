@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { GraphConfig, GridMode } from '@/types';
-import { getGridMode, hideXNumbers, hideYNumbers } from '@/utils/graphCalculations';
+import { GraphConfig } from '@/types';
 import NumInput from './NumInput';
 
 interface ControlsProps {
@@ -215,30 +214,6 @@ export default function Controls({ config, onUpdateConfig }: ControlsProps) {
         </Field>
       </Row>
 
-      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--body)', marginBottom: 4, cursor: 'pointer' }}>
-        <input type="checkbox" checked={hideXNumbers(config)}
-          onChange={e => onUpdateConfig({ hide_x_numbers: e.target.checked, hide_y_numbers: hideYNumbers(config), hide_numbers: undefined })}
-          style={{ width: 'auto' }} />
-        Brez številk na osi X
-      </label>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--body)', marginBottom: 4, cursor: 'pointer' }}>
-        <input type="checkbox" checked={hideYNumbers(config)}
-          onChange={e => onUpdateConfig({ hide_y_numbers: e.target.checked, hide_x_numbers: hideXNumbers(config), hide_numbers: undefined })}
-          style={{ width: 'auto' }} />
-        Brez številk na osi Y
-      </label>
-      <Field label="Mreža">
-        <select
-          value={getGridMode(config)}
-          onChange={e => onUpdateConfig({ grid_mode: e.target.value as GridMode, hide_grid: false })}
-        >
-          <option value="both">Navpične in vodoravne črte</option>
-          <option value="vertical">Samo navpične črte</option>
-          <option value="horizontal">Samo vodoravne črte</option>
-          <option value="none">Brez mreže</option>
-        </select>
-      </Field>
-
       <hr className="divider" style={{ margin: '12px 0' }} />
 
       <p className="section-label">Velikost grafa</p>
@@ -252,18 +227,6 @@ export default function Controls({ config, onUpdateConfig }: ControlsProps) {
         </Field>
       </Row>
 
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
-        {([['8×8', 8, 8], ['10×10', 10, 10], ['12×8', 12, 8], ['15×10', 15, 10]] as [string, number, number][]).map(([label, w, h]) => (
-          <button
-            key={label}
-            className="btn btn-secondary"
-            style={{ padding: '3px 8px', fontSize: 11 }}
-            onClick={() => onUpdateConfig({ width_cm: w, height_cm: h })}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
     </div>
   );
 }
