@@ -334,7 +334,7 @@ export default function GraphDoc({ docId, visible }: { docId: string; visible: b
               <RibbonGroup label="Pogled">
                 <RibbonButton icon={Icons.zoomOut} label="Pomanjšaj" onClick={() => setZoom(z => Math.max(0.5, z - 0.25))} />
                 <div className="rbtn" style={{ cursor: 'default', minWidth: 52 }}>
-                  <span className="rbtn-icon" style={{ height: 26, alignItems: 'center', fontSize: 14, color: 'var(--ink)' }}>{Math.round(zoom * 100)} %</span>
+                  <span className="rbtn-icon" style={{ height: 22, alignItems: 'center', fontSize: 14, color: 'var(--ink)' }}>{Math.round(zoom * 100)} %</span>
                   <span className="rbtn-label">Povečava</span>
                 </div>
                 <RibbonButton icon={Icons.zoomIn} label="Povečaj" onClick={() => setZoom(z => Math.min(2, z + 0.25))} />

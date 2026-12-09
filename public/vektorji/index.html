@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<script>document.documentElement.dataset.theme=localStorage.getItem('app-theme')||'dark';addEventListener('message',e=>{if(e.data&&e.data.type==='theme')document.documentElement.dataset.theme=e.data.theme;});</script>
+<link rel="stylesheet" href="/theme.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vektorji</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.5 var(--font-sans);background:var(--surface);color:var(--body);height:100vh;overflow:hidden;display:flex;flex-direction:column}
+.app{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 6px var(--pw,290px);padding:0 10px 10px}
+.stage{position:relative;min-height:0;border-radius:12px;overflow:hidden;border:1px solid var(--hairline);background:#fff;margin-right:4px}
+canvas{display:block;touch-action:none}
+aside{background:var(--canvas);border:1px solid var(--hairline);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:14px;overflow:auto;min-height:0;align-self:start;max-height:100%}
+h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 8px}
+.row{margin:8px 0}.row label{display:block;font-size:13px;color:var(--muted);margin-bottom:3px}
+.muted,.hint{color:var(--muted);font-size:12.5px}
+button{font:inherit;font-size:13px;font-weight:500;background:var(--canvas);color:var(--body);border:1px solid var(--hairline);border-radius:var(--r-sm);padding:6px 12px;cursor:pointer}
+button:hover{background:var(--hover);border-color:var(--forest)}
+button.danger:hover{background:var(--danger-lt);border-color:var(--danger);color:var(--danger)}
+input[type=text],input[type=number],select{width:100%;font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--hairline);border-radius:var(--r-sm);padding:7px 10px}
+input:focus,select:focus{outline:none;border-color:var(--forest);box-shadow:0 0 0 3px rgba(47,125,246,.25)}
+.rbtn{background:transparent;border:1px solid transparent;font-weight:400}
+.rbtn:hover:not(:disabled){background:var(--hover);border-color:var(--hairline)}
+#readout ul{margin:4px 0 8px;padding-left:18px}#readout li{margin:4px 0}
+.sum{background:var(--sel);border:1px solid var(--sel-border);border-radius:10px;padding:8px 10px;margin-top:6px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:center;justify-content:center}
+.modal[hidden]{display:none}
+.modal>div{width:380px;max-height:70vh;overflow:auto;background:var(--canvas);border:1px solid var(--hairline);border-radius:var(--r-lg);box-shadow:var(--shadow-md);padding:16px}
+.modal .it{display:flex;gap:6px;margin-bottom:6px}.modal .it button:first-child{flex:1;text-align:left}
+@media print{.ribbon,aside,.splitter{display:none!important}body{background:#fff}.app{display:block;padding:0}.stage{border:none}}
+</style>
+</head>
+<body>
+<div class="ribbon"><div class="ribbon-body">
+<div class="ribbon-group"><div class="ribbon-items"><button class="rbtn" id="flipBtn" disabled title="Obrni smer"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="17,1 21,5 17,9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7,23 3,19 7,15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></span><span class="rbtn-label">Obrni smer</span></button><button class="rbtn" id="delBtn" disabled title="Izbriši"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="3,6 21,6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></span><span class="rbtn-label">Izbriši</span></button><button class="rbtn" id="clearBtn"  title="Počisti vse"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="8" y1="8" x2="16" y2="16"/><line x1="16" y1="8" x2="8" y2="16"/></svg></span><span class="rbtn-label">Počisti vse</span></button></div><div class="ribbon-group-label">Vektor</div></div><div class="ribbon-group"><div class="ribbon-items"><button class="rbtn" id="undoBtn" disabled title="Razveljavi"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,14 4,9 9,4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg></span><span class="rbtn-label">Razveljavi</span></button><button class="rbtn" id="redoBtn" disabled title="Uveljavi"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,14 20,9 15,4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg></span><span class="rbtn-label">Uveljavi</span></button></div><div class="ribbon-group-label">Uredi</div></div><div class="ribbon-group"><div class="ribbon-items"><button class="rbtn" id="saveBtn"  title="Shrani"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17,21 17,13 7,13 7,21"/><polyline points="7,3 7,8 15,8"/></svg></span><span class="rbtn-label">Shrani</span></button><button class="rbtn" id="openBtn"  title="Odpri"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span class="rbtn-label">Odpri</span></button><button class="rbtn" id="copyBtn"  title="Kopiraj sliko"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span><span class="rbtn-label">Kopiraj sliko</span></button><button class="rbtn" id="pngBtn"  title="Prenesi PNG"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span><span class="rbtn-label">Prenesi PNG</span></button><button class="rbtn" id="printBtn"  title="Natisni"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="6,9 6,2 18,2 18,9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></span><span class="rbtn-label">Natisni</span></button></div><div class="ribbon-group-label">Datoteka</div></div><div class="ribbon-group"><div class="ribbon-items"><button class="rbtn" id="zOut"  title="Pomanjšaj"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16" y2="16"/><line x1="8" y1="11" x2="14" y2="11"/></svg></span><span class="rbtn-label">Pomanjšaj</span></button><div class="rbtn" style="cursor:default;min-width:46px"><span class="rbtn-icon" style="height:22px;align-items:center;font-size:13px;color:var(--ink)" id="zoomLbl">100 %</span><span class="rbtn-label">Povečava</span></div><button class="rbtn" id="zIn"  title="Povečaj"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16" y2="16"/><line x1="8" y1="11" x2="14" y2="11"/><line x1="11" y1="8" x2="11" y2="14"/></svg></span><span class="rbtn-label">Povečaj</span></button><button class="rbtn" id="zReset"  title="Ponastavi pogled"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></span><span class="rbtn-label">Ponastavi pogled</span></button></div><div class="ribbon-group-label">Pogled</div></div><div class="ribbon-group"><div class="ribbon-items"><button class="rbtn" id="sumTri" disabled title="Glava–rep"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="20" x2="12" y2="8"/><polyline points="8,8 12,8 12,12"/><line x1="12" y1="8" x2="21" y2="16"/><polyline points="17,16 21,16 21,12"/></svg></span><span class="rbtn-label">Glava–rep</span></button><button class="rbtn" id="sumPar" disabled title="Paralelogram"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="4,18 10,6 20,6 14,18" stroke-dasharray="3 3"/><line x1="4" y1="18" x2="20" y2="6"/></svg></span><span class="rbtn-label">Paralelogram</span></button><label class="rbtn tog" title="Komponente"><input type="checkbox" id="optComps"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="20" x2="20" y2="6"/><polyline points="20,6 20,20 4,20" stroke-dasharray="3 3"/></svg></span><span class="rbtn-label">Komponente</span></label></div><div class="ribbon-group-label">Seštevanje</div></div><div class="ribbon-group"><div class="ribbon-items"><label class="rbtn tog" title="Pripni na mrežo"><input type="checkbox" id="optSnap" checked><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="1.5"/><circle cx="12" cy="6" r="1.5"/><circle cx="18" cy="6" r="1.5"/><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="18" cy="12" r="1.5"/><circle cx="6" cy="18" r="1.5"/><circle cx="12" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg></span><span class="rbtn-label">Pripni na mrežo</span></label><label class="rbtn tog" title="Mreža"><input type="checkbox" id="optGrid" checked><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg></span><span class="rbtn-label">Mreža</span></label><label class="rbtn tog" title="Velikosti"><input type="checkbox" id="optVals" checked><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="4,7 4,4 20,4 20,7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg></span><span class="rbtn-label">Velikosti</span></label><label class="rbtn tog" title="Pogled za tisk"><input type="checkbox" id="optPrint"><span class="rbtn-icon"><svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="14,3 14,9 20,9"/></svg></span><span class="rbtn-label">Pogled za tisk</span></label></div><div class="ribbon-group-label">Prikaz</div></div>
+</div></div>
+<div class="app">
+  <div class="stage" id="stage"><canvas id="cv"></canvas></div>
+  <div class="splitter" id="split" title="Povleci za spremembo širine"></div>
+  <aside>
+    <section id="selPanel" hidden>
+      <h2>Izbrani vektor</h2>
+      <div class="row"><label for="lblVal">Oznaka</label><input type="text" id="lblVal" maxlength="12"></div>
+      <div class="row"><label for="colVal">Barva</label>
+        <select id="colVal"><option value="#2563eb">Modra</option><option value="#16a34a">Zelena</option><option value="#9333ea">Vijolična</option><option value="#ea580c">Oranžna</option><option value="#0f172a">Črna</option><option value="#dc2626">Rdeča</option></select></div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="dashVal" style="width:auto"> Črtkan vektor</label>
+    </section>
+    <section>
+      <h2>Merilo</h2>
+      <div class="row"><label for="perVal">Vrednost enega kvadratka</label><input type="number" id="perVal" min="0.001" step="any" value="1"></div>
+      <div class="row"><label for="unitVal">Enota</label><input type="text" id="unitVal" maxlength="8" value="N" placeholder="N, m/s, m …"></div>
+    </section>
+    <section>
+      <h2>Meritve</h2>
+      <div id="readout"></div>
+    </section>
+    <section>
+      <details><summary class="muted" style="cursor:pointer;font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:11px">Navodila</summary>
+      <p class="hint">Vleci po platnu: nariše se vektor (pripne se na mrežo). Vleci vektor za premik, vleci krajišče za spremembo. Shift + klik izbere več vektorjev. »Glava–rep« in »Paralelogram« seštejeta izbrane vektorje in narišeta rezultanto R. Desni klik na vektor ga izbriše, desno vlečenje premika pogled, kolesce povečuje. Dvojni klik: preimenuj.</p></details>
+    </section>
+  </aside>
+</div>
+<div class="modal" id="openModal" hidden><div><h2>Shranjeno</h2><div id="openList"></div><button id="openClose" style="margin-top:8px">Zapri</button></div></div>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const GRID=20, DOC=new URLSearchParams(location.search).get('doc')||'main';
+const SAVE_KEY='vektorji-stanje-v1'+(DOC==='main'?'':'-'+DOC), LIB_KEY='vektorji-naloge-v1';
+const cv=$('cv'), ctx=cv.getContext('2d'), stage=$('stage');
+let W=0,H=0,dpr=1;
+let vecs=[], sel=[], view={z:1,x:60,y:0}, opts={snap:true,grid:true,vals:true,comps:false,print:false}, scale={per:1,unit:'N'}, nid=1;
+let undoSt=[], redoSt=[];
+const COLORS=['#2563eb','#16a34a','#9333ea','#ea580c','#0f172a'];
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* ---------- stanje, razveljavi ---------- */
+const ser=()=>JSON.stringify({vecs,view,opts:{...opts,print:false},scale,nid});
+function load(s){const o=JSON.parse(s);vecs=o.vecs||[];view=o.view||view;Object.assign(opts,o.opts||{});opts.print=false;scale=o.scale||scale;nid=o.nid||1;sel=[];syncUI();}
+function record(prev){undoSt.push(prev||ser());if(undoSt.length>100)undoSt.shift();redoSt=[];save();syncHist();}
+function undo(){if(!undoSt.length)return;redoSt.push(ser());load(undoSt.pop());save();syncHist();draw();}
+function redo(){if(!redoSt.length)return;undoSt.push(ser());load(redoSt.pop());save();syncHist();draw();}
+function syncHist(){$('undoBtn').disabled=!undoSt.length;$('redoBtn').disabled=!redoSt.length;}
+function save(){try{localStorage.setItem(SAVE_KEY,ser());}catch(_){}}
+function syncUI(){$('perVal').value=scale.per;$('unitVal').value=scale.unit;
+  [['optSnap','snap'],['optGrid','grid'],['optVals','vals'],['optComps','comps']].forEach(([i,k])=>$(i).checked=!!opts[k]);
+  updateZoom();refreshPanel();}
+
+/* ---------- geometrija ---------- */
+const S=()=>GRID*view.z;
+const tx=x=>view.x+x*S(), ty=y=>view.y-y*S();
+const fx=px=>(px-view.x)/S(), fy=py=>(view.y-py)/S();
+const snapv=v=>opts.snap?Math.round(v):Math.round(v*100)/100;
+const len=v=>Math.hypot(v.x2-v.x1,v.y2-v.y1);
+function distSeg(px,py,v){const ax=tx(v.x1),ay=ty(v.y1),bx=tx(v.x2),by=ty(v.y2);const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;
+  let t=l2?((px-ax)*dx+(py-ay)*dy)/l2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-(ax+t*dx),py-(ay+t*dy));}
+function hit(px,py){
+  for(let i=vecs.length-1;i>=0;i--){const v=vecs[i];
+    if(Math.hypot(px-tx(v.x1),py-ty(v.y1))<9)return{v,part:'tail'};
+    if(Math.hypot(px-tx(v.x2),py-ty(v.y2))<9)return{v,part:'head'};}
+  for(let i=vecs.length-1;i>=0;i--){if(distSeg(px,py,vecs[i])<7)return{v:vecs[i],part:'body'};}
+  return null;}
+const num=n=>(Math.round(n*100)/100).toString().replace('.',',');
+const comp=v=>({x:(v.x2-v.x1)*scale.per,y:(v.y2-v.y1)*scale.per});
+const ang=v=>{let a=Math.atan2(v.y2-v.y1,v.x2-v.x1)*180/Math.PI;return a<0?a+360:a;};
+const mag=v=>len(v)*scale.per;
+function nextLabel(){const used=new Set(vecs.map(v=>v.label));for(const c of 'abcdefghijklmnopqrstuvwxyz'){if(!used.has(c))return c;}return 'v'+nid;}
+function mk(x1,y1,x2,y2,extra){return Object.assign({id:nid++,x1,y1,x2,y2,color:COLORS[(vecs.filter(v=>!v.res&&!v.helper).length)%COLORS.length],label:'',dash:false},extra||{});}
+
+/* ---------- risanje ---------- */
+function arrow(x1,y1,x2,y2,color,w,dash,head){
+  ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=w;ctx.setLineDash(dash?[7,5]:[]);
+  const a=Math.atan2(y2-y1,x2-x1),hl=head||(8+w*1.6);
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2-Math.cos(a)*hl*.6,y2-Math.sin(a)*hl*.6);ctx.stroke();ctx.setLineDash([]);
+  ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-hl*Math.cos(a-.4),y2-hl*Math.sin(a-.4));ctx.lineTo(x2-hl*Math.cos(a+.4),y2-hl*Math.sin(a+.4));ctx.closePath();ctx.fill();}
+function labelText(v){let t=v.label||'';if(opts.vals&&!v.helper){const m=num(mag(v))+' '+scale.unit;t=t?t+' = '+m:m;}return t;}
+function draw(){
+  const pv=opts.print;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  if(!pv&&opts.grid){ctx.strokeStyle='#e2e8f0';ctx.lineWidth=1;const s=S();ctx.beginPath();
+    for(let x=((view.x%s)+s)%s;x<W;x+=s){ctx.moveTo(Math.round(x)+.5,0);ctx.lineTo(Math.round(x)+.5,H);}
+    for(let y=((view.y%s)+s)%s;y<H;y+=s){ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(W,Math.round(y)+.5);}ctx.stroke();
+    ctx.strokeStyle='#94a3b8';ctx.beginPath();ctx.moveTo(0,Math.round(view.y)+.5);ctx.lineTo(W,Math.round(view.y)+.5);ctx.moveTo(Math.round(view.x)+.5,0);ctx.lineTo(Math.round(view.x)+.5,H);ctx.stroke();}
+  const showComps=opts.comps;
+  vecs.forEach(v=>{
+    const isSel=sel.includes(v.id)&&!pv, X1=tx(v.x1),Y1=ty(v.y1),X2=tx(v.x2),Y2=ty(v.y2);
+    if(isSel){ctx.strokeStyle='rgba(47,125,246,.35)';ctx.lineWidth=9;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(X1,Y1);ctx.lineTo(X2,Y2);ctx.stroke();ctx.lineCap='butt';}
+    if(showComps&&!v.helper&&len(v)>0){ctx.strokeStyle=v.color;ctx.globalAlpha=.55;ctx.lineWidth=1.5;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(X1,Y1);ctx.lineTo(X2,Y1);ctx.lineTo(X2,Y2);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+      ctx.fillStyle=v.color;ctx.font='12px '+css('--font-sans');ctx.textAlign='center';ctx.fillText(num((v.x2-v.x1)*scale.per),(X1+X2)/2,Y1+(Y2<Y1?16:-6));
+      ctx.textAlign='left';ctx.fillText(num((v.y2-v.y1)*scale.per),X2+6,(Y1+Y2)/2);}
+    arrow(X1,Y1,X2,Y2,v.color,v.res?3.5:2.5,v.dash||v.helper);
+    const t=labelText(v);
+    if(t){ctx.font=(v.res?'700 ':'italic 600 ')+'15px '+css('--font-sans');ctx.fillStyle=v.color;ctx.textAlign='center';
+      const mx=(X1+X2)/2,my=(Y1+Y2)/2,a=Math.atan2(Y2-Y1,X2-X1),off=14;ctx.fillText(t,mx+Math.sin(a)*off,my-Math.cos(a)*off+5);}
+    if(isSel){[[X1,Y1],[X2,Y2]].forEach(([x,y])=>{ctx.fillStyle='#fff';ctx.strokeStyle='#2563eb';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();ctx.stroke();});}
+  });
+  if(cur){arrow(tx(cur.x1),ty(cur.y1),tx(cur.x2),ty(cur.y2),'#2563eb',2.5,true);}
+  ctx.textAlign='left';
+}
+
+/* ---------- osvežitev plošče ---------- */
+function refreshPanel(){
+  const one=sel.length===1?vecs.find(v=>v.id===sel[0]):null;
+  $('selPanel').hidden=!one;
+  if(one){$('lblVal').value=one.label;$('colVal').value=COLORS.concat(['#dc2626']).includes(one.color)?one.color:'#2563eb';$('dashVal').checked=!!one.dash;}
+  const S_=sel.map(id=>vecs.find(v=>v.id===id)).filter(Boolean);
+  let h='';
+  if(!S_.length)h='<div class="muted">Nariši vektor ali ga izberi.</div>';
+  else{h='<ul>'+S_.map(v=>{const c=comp(v);return `<li><b style="color:${v.color}">${v.label||'vektor'}</b><br>x: ${num(c.x)} ${scale.unit}, y: ${num(c.y)} ${scale.unit}<br>velikost: <b>${num(mag(v))} ${scale.unit}</b>, kot: ${num(ang(v))}°</li>`;}).join('')+'</ul>';
+    if(S_.length>1){const sx=S_.reduce((a,v)=>a+comp(v).x,0),sy=S_.reduce((a,v)=>a+comp(v).y,0);let a=Math.atan2(sy,sx)*180/Math.PI;if(a<0)a+=360;
+      h+=`<div class="sum"><b>Vsota izbranih</b><br>x: ${num(sx)} ${scale.unit}, y: ${num(sy)} ${scale.unit}<br>velikost: <b>${num(Math.hypot(sx,sy))} ${scale.unit}</b>, kot: ${num(a)}°</div>`;}}
+  $('readout').innerHTML=h;
+  $('flipBtn').disabled=$('delBtn').disabled=!sel.length;
+  $('sumTri').disabled=sel.length<2;$('sumPar').disabled=sel.length!==2;
+}
+function updateZoom(){$('zoomLbl').textContent=Math.round(view.z*100)+' %';}
+function setZoom(z,cx,cy){z=Math.max(.3,Math.min(4,z));cx=cx==null?W/2:cx;cy=cy==null?H/2:cy;const wx=fx(cx),wy=fy(cy);view.z=z;view.x=cx-wx*S();view.y=cy+wy*S();updateZoom();save();draw();}
+
+/* ---------- vnos z miško ---------- */
+let cur=null, drag=null, pan=null;
+function pt(e){const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{
+  const p=pt(e);cv.setPointerCapture(e.pointerId);
+  if(e.button===2||e.button===1){pan={x:p.x,y:p.y,vx:view.x,vy:view.y,moved:false,hitv:hit(p.x,p.y)};return;}
+  const h=hit(p.x,p.y);
+  if(h){
+    if(e.shiftKey){sel=sel.includes(h.v.id)?sel.filter(i=>i!==h.v.id):sel.concat(h.v.id);}
+    else if(!sel.includes(h.v.id))sel=[h.v.id];
+    drag={prev:ser(),v:h.v,part:h.part,sx:fx(p.x),sy:fy(p.y),orig:sel.map(id=>{const v=vecs.find(q=>q.id===id);return{v,x1:v.x1,y1:v.y1,x2:v.x2,y2:v.y2};}),moved:false};
+    refreshPanel();draw();return;}
+  if(!e.shiftKey)sel=[];
+  cur={x1:snapv(fx(p.x)),y1:snapv(fy(p.y)),x2:snapv(fx(p.x)),y2:snapv(fy(p.y)),prev:ser()};refreshPanel();draw();
+});
+cv.addEventListener('pointermove',e=>{
+  const p=pt(e);
+  if(pan){const dx=p.x-pan.x,dy=p.y-pan.y;if(Math.abs(dx)+Math.abs(dy)>3)pan.moved=true;view.x=pan.vx+dx;view.y=pan.vy+dy;draw();return;}
+  if(cur){cur.x2=snapv(fx(p.x));cur.y2=snapv(fy(p.y));draw();return;}
+  if(drag){drag.moved=true;const wx=fx(p.x),wy=fy(p.y);
+    if(drag.part==='head'&&sel.length<=1){drag.v.x2=snapv(wx);drag.v.y2=snapv(wy);}
+    else if(drag.part==='tail'&&sel.length<=1){drag.v.x1=snapv(wx);drag.v.y1=snapv(wy);}
+    else{const dx=snapv(wx-drag.sx+0),dy=snapv(wy-drag.sy+0);drag.orig.forEach(o=>{o.v.x1=o.x1+dx;o.v.x2=o.x2+dx;o.v.y1=o.y1+dy;o.v.y2=o.y2+dy;});}
+    refreshPanel();draw();return;}
+  const h=hit(p.x,p.y);cv.style.cursor=h?(h.part==='body'?'move':'crosshair'):'crosshair';
+});
+cv.addEventListener('pointerup',e=>{
+  const p=pt(e);
+  if(pan){if(!pan.moved&&e.button===2&&pan.hitv){record();vecs=vecs.filter(v=>v!==pan.hitv.v);sel=sel.filter(i=>i!==pan.hitv.v.id);refreshPanel();}else save();pan=null;draw();return;}
+  if(cur){const c=cur;cur=null;if(Math.hypot(c.x2-c.x1,c.y2-c.y1)>=.5){record(c.prev);const v=mk(c.x1,c.y1,c.x2,c.y2,{label:nextLabel()});vecs.push(v);sel=[v.id];}refreshPanel();draw();return;}
+  if(drag){if(drag.moved){record(drag.prev);}drag=null;refreshPanel();draw();}
+});
+cv.addEventListener('dblclick',e=>{const p=pt(e),h=hit(p.x,p.y);if(!h)return;const t=prompt('Oznaka vektorja:',h.v.label);if(t!==null){record();h.v.label=t.trim();refreshPanel();draw();}});
+cv.addEventListener('wheel',e=>{e.preventDefault();const p=pt(e);if(e.ctrlKey||e.metaKey)setZoom(view.z*(e.deltaY<0?1.1:.9),p.x,p.y);else{view.x-=e.deltaX;view.y-=e.deltaY;save();draw();}},{passive:false});
+
+/* ---------- plošča ---------- */
+$('lblVal').addEventListener('input',e=>{const v=vecs.find(q=>q.id===sel[0]);if(v){v.label=e.target.value;save();draw();refreshPanelPartial();}});
+$('lblVal').addEventListener('change',()=>record());
+function refreshPanelPartial(){}
+$('colVal').addEventListener('change',e=>{const v=vecs.find(q=>q.id===sel[0]);if(v){record();v.color=e.target.value;refreshPanel();draw();}});
+$('dashVal').addEventListener('change',e=>{const v=vecs.find(q=>q.id===sel[0]);if(v){record();v.dash=e.target.checked;draw();}});
+$('perVal').addEventListener('input',e=>{const n=parseFloat(String(e.target.value).replace(',','.'));if(n>0){scale.per=n;save();refreshPanel();draw();}});
+$('unitVal').addEventListener('input',e=>{scale.unit=e.target.value;save();refreshPanel();draw();});
+[['optSnap','snap'],['optGrid','grid'],['optVals','vals'],['optComps','comps']].forEach(([i,k])=>$(i).addEventListener('change',e=>{opts[k]=e.target.checked;save();draw();}));
+$('optPrint').addEventListener('change',e=>{opts.print=e.target.checked;draw();});
+
+/* ---------- ukazi traku ---------- */
+function del(){if(!sel.length)return;record();vecs=vecs.filter(v=>!sel.includes(v.id));sel=[];refreshPanel();draw();}
+$('delBtn').addEventListener('click',del);
+$('flipBtn').addEventListener('click',()=>{if(!sel.length)return;record();vecs.filter(v=>sel.includes(v.id)).forEach(v=>{[v.x1,v.x2]=[v.x2,v.x1];[v.y1,v.y2]=[v.y2,v.y1];});refreshPanel();draw();});
+$('undoBtn').addEventListener('click',undo);$('redoBtn').addEventListener('click',redo);
+$('zOut').addEventListener('click',()=>setZoom(view.z/1.25));$('zIn').addEventListener('click',()=>setZoom(view.z*1.25));
+$('zReset').addEventListener('click',()=>{view={z:1,x:60,y:H-60};updateZoom();save();draw();});
+function selVecs(){return sel.map(id=>vecs.find(v=>v.id===id)).filter(Boolean);}
+function copyOf(v,dx,dy){return mk(v.x1+dx,v.y1+dy,v.x2+dx,v.y2+dy,{color:v.color,helper:true,dash:true,label:''});}
+$('sumTri').addEventListener('click',()=>{
+  const S_=selVecs();if(S_.length<2)return;record();
+  const a=S_[0];let hx=a.x2,hy=a.y2;const add=[];
+  S_.slice(1).forEach(v=>{const dx=v.x2-v.x1,dy=v.y2-v.y1;add.push(mk(hx,hy,hx+dx,hy+dy,{color:v.color,helper:true,dash:true}));hx+=dx;hy+=dy;});
+  const R=mk(a.x1,a.y1,hx,hy,{color:'#dc2626',res:true,label:'R'});
+  vecs.push(...add,R);sel=[R.id];refreshPanel();draw();});
+$('sumPar').addEventListener('click',()=>{
+  const S_=selVecs();if(S_.length!==2)return;record();
+  const [a,b]=S_;const ox=a.x1,oy=a.y1;
+  const bdx=b.x2-b.x1,bdy=b.y2-b.y1,adx=a.x2-a.x1,ady=a.y2-a.y1;
+  const bc=mk(ox,oy,ox+bdx,oy+bdy,{color:b.color,helper:true,dash:true});
+  const a2=mk(ox+bdx,oy+bdy,ox+bdx+adx,oy+bdy+ady,{color:a.color,helper:true,dash:true});
+  const b2=mk(ox+adx,oy+ady,ox+adx+bdx,oy+ady+bdy,{color:b.color,helper:true,dash:true});
+  const R=mk(ox,oy,ox+adx+bdx,oy+ady+bdy,{color:'#dc2626',res:true,label:'R'});
+  vecs.push(bc,a2,b2,R);sel=[R.id];refreshPanel();draw();});
+$('clearBtn').addEventListener('click',()=>{if(!vecs.length)return;record();vecs=[];sel=[];refreshPanel();draw();});
+
+/* ---------- datoteka (enako kot v Grafih in Optiki) ---------- */
+function exportBlob(){
+  return new Promise((resolve,reject)=>{
+    const prevPrint=opts.print,prevDpr=dpr,Sx=3,hs=sel;sel=[];
+    opts.print=true;dpr=Sx;cv.width=Math.round(W*Sx);cv.height=Math.round(H*Sx);draw();
+    const w=cv.width,h=cv.height,d=ctx.getImageData(0,0,w,h).data;
+    let x0=w,y0=h,x1=-1,y1=-1;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(d[(y*w+x)*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}}
+    const pad=6;if(x1<0){x0=0;y0=0;x1=w-1;y1=h-1;}
+    x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(w-1,x1+pad);y1=Math.min(h-1,y1+pad);
+    const out=document.createElement('canvas');out.width=x1-x0+1;out.height=y1-y0+1;
+    const o=out.getContext('2d');o.fillStyle='#fff';o.fillRect(0,0,out.width,out.height);o.drawImage(cv,x0,y0,out.width,out.height,0,0,out.width,out.height);
+    opts.print=prevPrint;dpr=prevDpr;sel=hs;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);draw();
+    out.toBlob(b=>b?resolve(b):reject(new Error('toBlob')),'image/png');
+  });
+}
+function flash(id,txt){const l=$(id).querySelector('.rbtn-label'),o=l.textContent;l.textContent=txt;setTimeout(()=>{l.textContent=o;},2500);}
+$('copyBtn').addEventListener('click',()=>{let p;try{p=navigator.clipboard.write([new ClipboardItem({'image/png':exportBlob()})]);}catch(err){p=Promise.reject(err);}
+  p.then(()=>flash('copyBtn','Kopirano ✓')).catch(()=>flash('copyBtn','Ni uspelo'));});
+$('pngBtn').addEventListener('click',()=>{exportBlob().then(b=>{const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='vektorji_'+new Date().toISOString().split('T')[0]+'.png';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u);}).catch(()=>alert('Napaka pri izvažanju. Prosim poskusite ponovno.'));});
+$('printBtn').addEventListener('click',()=>window.print());
+let printPrev=false;
+addEventListener('beforeprint',()=>{printPrev=opts.print;opts.print=true;draw();});
+addEventListener('afterprint',()=>{opts.print=printPrev;draw();});
+const getLib=()=>{try{const t=JSON.parse(localStorage.getItem(LIB_KEY)||'[]');return Array.isArray(t)?t:[];}catch(_){return [];}};
+$('saveBtn').addEventListener('click',()=>{
+  const name=(prompt('Ime:','Vektorji '+(getLib().length+1))||'').trim();if(!name)return;
+  const L=getLib(),ex=L.find(t=>t.name===name),state=ser();
+  if(ex){ex.state=state;ex.saved=Date.now();}else L.push({id:'t'+Date.now(),name,saved:Date.now(),state});
+  try{localStorage.setItem(LIB_KEY,JSON.stringify(L));flash('saveBtn','Shranjeno ✓');}catch(_){flash('saveBtn','Ni uspelo');}});
+function renderOpen(){const L=getLib(),el=$('openList');el.innerHTML='';
+  if(!L.length)el.innerHTML='<div class="muted">Še ni shranjenih.</div>';
+  L.forEach(t=>{const row=document.createElement('div');row.className='it';
+    const b=document.createElement('button');b.textContent=t.name;b.onclick=()=>{record();load(t.state);save();$('openModal').hidden=true;draw();};
+    const d=document.createElement('button');d.textContent='✕';d.className='danger';d.title='Izbriši';d.onclick=()=>{localStorage.setItem(LIB_KEY,JSON.stringify(getLib().filter(x=>x.id!==t.id)));renderOpen();};
+    row.append(b,d);el.append(row);});}
+$('openBtn').addEventListener('click',()=>{renderOpen();$('openModal').hidden=false;});
+$('openClose').addEventListener('click',()=>$('openModal').hidden=true);
+$('openModal').addEventListener('click',e=>{if(e.target===$('openModal'))$('openModal').hidden=true;});
+
+/* ---------- tipke ---------- */
+addEventListener('keydown',e=>{
+  const tag=(e.target.tagName||'').toLowerCase();if(tag==='input'||tag==='select'||tag==='textarea')return;
+  const mod=e.metaKey||e.ctrlKey,k=(e.key||'').toLowerCase();
+  if(mod&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}
+  if(mod&&k==='y'){e.preventDefault();redo();return;}
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();del();}
+  else if(e.key==='Escape'){sel=[];cur=null;refreshPanel();draw();}
+});
+
+/* ---------- razdelilnik ---------- */
+(function(){const s=$('split'),app=document.querySelector('.app');
+  const w=parseInt(localStorage.getItem('app-panel-w-vektorji')||'290',10);app.style.setProperty('--pw',w+'px');
+  s.addEventListener('pointerdown',e=>{e.preventDefault();s.setPointerCapture(e.pointerId);s.classList.add('drag');
+    const mv=ev=>{const r=app.getBoundingClientRect();app.style.setProperty('--pw',Math.max(200,Math.min(r.width-300,r.right-ev.clientX))+'px');};
+    const up=()=>{s.classList.remove('drag');s.removeEventListener('pointermove',mv);s.removeEventListener('pointerup',up);localStorage.setItem('app-panel-w-vektorji',String(parseInt(getComputedStyle(app).getPropertyValue('--pw'),10)));};
+    s.addEventListener('pointermove',mv);s.addEventListener('pointerup',up);});})();
+
+/* ---------- zagon ---------- */
+let inited=false;
+function resize(){const r=stage.getBoundingClientRect();dpr=devicePixelRatio||1;W=Math.max(200,r.width);H=Math.max(200,r.height);
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.width=W+'px';cv.style.height=H+'px';
+  if(!inited){inited=true;view.y=H-60;try{const raw=localStorage.getItem(SAVE_KEY);if(raw)load(raw);}catch(_){}syncUI();syncHist();}
+  draw();}
+new ResizeObserver(resize).observe(stage);resize();
+})();
+</script>
+</body>
+</html>

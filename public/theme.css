@@ -152,10 +152,10 @@ input[type="number"]::-webkit-outer-spin-button {
 .ribbon-group { display: flex; flex-direction: column; align-items: center; padding: 0 8px; border-right: 1px solid var(--hairline); }
 .ribbon-group:last-child { border-right: 0; }
 .ribbon-items { display: flex; gap: 2px; flex: 1; align-items: stretch; }
-.ribbon-group-label { font-size: 11px; color: var(--muted); padding-top: 4px; white-space: nowrap; }
-.rbtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 58px; padding: 6px 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--body); cursor: pointer; font: inherit; }
+.ribbon-group-label { font-size: 10px; color: var(--muted); padding-top: 4px; white-space: nowrap; }
+.rbtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 50px; padding: 4px 6px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--body); cursor: pointer; font: inherit; }
 .rbtn .rbtn-icon { color: #5593f8; display: flex; }
-.rbtn .rbtn-label { font-size: 12px; line-height: 1.15; white-space: nowrap; }
+.rbtn .rbtn-label { font-size: 11px; line-height: 1.15; white-space: nowrap; }
 .rbtn:hover:not(:disabled) { background: var(--hover); border-color: var(--hairline); }
 .rbtn.on { background: var(--forest-bg); border-color: var(--forest); color: var(--on-sel); }
 .rbtn.accent .rbtn-icon { color: var(--accent-ink); }
@@ -198,17 +198,22 @@ html[data-theme="light"] .btn-danger:hover { background: #fecaca; }
 
 /* Ribbon: skupni dodatki (ikone, stikala, povleci-in-spusti elementi) */
 .ribbon-body[hidden] { display: none; }
-.rbtn .ri, .rbtn-icon svg { width: 26px; height: 26px; flex-shrink: 0; }
+.rbtn .ri, .rbtn-icon svg { width: 22px; height: 22px; flex-shrink: 0; }
 .rbtn.tog { position: relative; }
 .rbtn.tog input { position: absolute; opacity: 0; pointer-events: none; width: 0; height: 0; }
 .rbtn.tog:has(input:checked) { background: var(--forest-bg); border-color: var(--forest); color: var(--on-sel); }
 .ribbon .palette { display: flex; flex-direction: row; gap: 2px; }
-.ribbon .tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 58px; max-width: 92px; padding: 6px 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--body); cursor: grab; font-size: 12px; line-height: 1.15; text-align: center; }
+.ribbon .tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 50px; max-width: 80px; padding: 4px 6px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--body); cursor: grab; font-size: 11px; line-height: 1.15; text-align: center; }
 .ribbon .tool:hover, .ribbon .tool:focus-visible { background: var(--hover); border-color: var(--hairline); outline: none; }
-.ribbon .tool svg { width: 36px; height: 30px; background: none; padding: 0; overflow: visible; }
+.ribbon .tool svg { width: 30px; height: 24px; background: none; padding: 0; overflow: visible; }
 .ribbon .tool svg [stroke="#0f172a"], .ribbon .tool svg [stroke="#334155"] { stroke: var(--ink); }
 .ribbon .tool svg [fill="#0f172a"] { fill: var(--ink); }
 .ribbon .tool svg [stroke="#64748b"] { stroke: var(--muted); }
 .ribbon .tool svg [fill="#334155"] { fill: var(--muted); }
 .appbar-tab { height: auto; }
 .ribbon-body { scrollbar-width: thin; }
+
+/* Začetna stran */
+.home-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; padding: 18px; background: var(--canvas); border: 1px solid var(--hairline); border-radius: var(--r-lg); cursor: pointer; font: inherit; box-shadow: var(--shadow-sm); transition: border-color .12s, background .12s; }
+.home-card:hover { border-color: var(--forest); }
+.home-card-icon { width: 44px; height: 44px; border-radius: 10px; background: var(--forest-bg); color: var(--forest-lt); display: flex; align-items: center; justify-content: center; }

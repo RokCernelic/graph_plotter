@@ -2,8 +2,9 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import GraphDoc from '@/components/GraphDoc';
+import HomePage from '@/components/HomePage';
 
-type DocType = 'graf' | 'optika';
+type DocType = 'graf' | 'optika' | 'vektorji';
 interface Doc { id: string; type: DocType; title: string }
 
 const DOCS_KEY = 'app-docs';
@@ -18,6 +19,7 @@ export default function Home() {
   const [active, setActive] = useState('graf-main');
   const [opened, setOpened] = useState<string[]>(['graf-main']);
   const [ready, setReady] = useState(false);
+  const [home, setHome] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const plusRef = useRef<HTMLDivElement>(null);
@@ -57,13 +59,14 @@ export default function Home() {
   }, [plusOpen]);
 
   const select = (id: string) => {
+    setHome(false);
     setActive(id);
     setOpened(o => (o.includes(id) ? o : [...o, id]));
   };
 
   const addDoc = (type: DocType) => {
     const n = docs.filter(d => d.type === type).length + 1;
-    const doc: Doc = { id: `${type}-${Date.now().toString(36)}`, type, title: `${type === 'graf' ? 'Graf' : 'Risba'} ${n}` };
+    const doc: Doc = { id: `${type}-${Date.now().toString(36)}`, type, title: `${({ graf: 'Graf', optika: 'Risba', vektorji: 'Vektorji' } as const)[type]} ${n}` };
     setDocs(d => [...d, doc]);
     select(doc.id);
     setPlusOpen(false);
@@ -79,6 +82,7 @@ export default function Home() {
     if (doc.id !== 'graf-main' && doc.id !== 'optika-main') {
       localStorage.removeItem(`grafikograf_autosave_${doc.id}`);
       localStorage.removeItem(`odboj-svetlobe-stanje-v1-${doc.id}`);
+      localStorage.removeItem(`vektorji-stanje-v1-${doc.id}`);
     }
     if (active === doc.id) select(rest[Math.max(0, idx - 1)].id);
   };
@@ -88,10 +92,10 @@ export default function Home() {
     if (t) setDocs(d => d.map(x => (x.id === doc.id ? { ...x, title: t } : x)));
   };
 
-  const typeIcon = (t: DocType) => t === 'graf' ? (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3,17 9,11 13,15 21,6" /></svg>
-  ) : (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="5" cy="12" r="2" /><path d="M9 12h12" /><path d="M16 7l5 5-5 5" /></svg>
+  const typeIcon = (t: DocType) => (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      {t === 'graf' ? <polyline points="3,17 9,11 13,15 21,6" /> : t === 'optika' ? <><circle cx="5" cy="12" r="2" /><path d="M9 12h12" /><path d="M16 7l5 5-5 5" /></> : <><line x1="4" y1="20" x2="19" y2="5" /><polyline points="10,5 19,5 19,14" /></>}
+    </svg>
   );
 
   return (
@@ -100,19 +104,20 @@ export default function Home() {
         background: 'var(--surface)', borderBottom: '1px solid var(--hairline)', padding: '0 14px',
         height: 40, display: 'flex', alignItems: 'flex-end', gap: 14, flexShrink: 0,
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: '100%' }}>
+        <button onClick={() => setHome(true)} title="Začetna stran" aria-label="Začetna stran"
+          style={{ display: 'flex', alignItems: 'center', gap: 8, height: '100%', border: 0, background: 'transparent', cursor: 'pointer', padding: 0 }}>
           <div style={{ width: 22, height: 22, borderRadius: 5, background: 'var(--forest)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
               <polyline points="1,12 4,7 7,9 10,4 13,6" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </div>
           <span style={{ fontWeight: 600, fontSize: 14, color: 'var(--ink)' }}>Grafikograf</span>
-        </div>
+        </button>
 
         <div role="tablist" style={{ display: 'flex', gap: 2, height: 32, alignItems: 'stretch', minWidth: 0, overflowX: 'auto', scrollbarWidth: 'none' }}>
           {docs.map(d => (
-            <div key={d.id} role="tab" aria-selected={active === d.id}
-              className={`appbar-tab${active === d.id ? ' on' : ''}`}
+            <div key={d.id} role="tab" aria-selected={!home && active === d.id}
+              className={`appbar-tab${!home && active === d.id ? ' on' : ''}`}
               style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer', whiteSpace: 'nowrap' }}
               onClick={() => select(d.id)} onDoubleClick={() => rename(d)} title="Dvojni klik: preimenuj">
               {typeIcon(d.type)}
@@ -132,7 +137,7 @@ export default function Home() {
                 position: 'absolute', top: 34, left: 0, zIndex: 50, minWidth: 200, padding: 4,
                 background: 'var(--canvas)', border: '1px solid var(--hairline)', borderRadius: 'var(--r-md)', boxShadow: 'var(--shadow-md)',
               }}>
-                {([['graf', 'Nov graf'], ['optika', 'Nova risba (optika)']] as [DocType, string][]).map(([t, l]) => (
+                {([['graf', 'Nov graf'], ['optika', 'Nova risba (optika)'], ['vektorji', 'Novi vektorji']] as [DocType, string][]).map(([t, l]) => (
                   <button key={t} onClick={() => addDoc(t)}
                     style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', border: 0, background: 'transparent', color: 'var(--body)', padding: '8px 12px', borderRadius: 6, cursor: 'pointer', fontSize: 13 }}
                     onMouseEnter={e => (e.currentTarget.style.background = 'var(--hover)')}
@@ -152,14 +157,16 @@ export default function Home() {
         </button>
       </header>
 
+      {ready && home && <HomePage docs={docs} onOpen={select} onNew={addDoc} />}
+
       {ready && docs.filter(d => opened.includes(d.id)).map(d =>
         d.type === 'graf' ? (
-          <GraphDoc key={d.id} docId={d.id} visible={active === d.id} />
+          <GraphDoc key={d.id} docId={d.id} visible={!home && active === d.id} />
         ) : (
           <iframe key={d.id} title={d.title} allow="clipboard-write"
-            src={`/odboj-svetlobe/index.html?doc=${d.id === 'optika-main' ? 'main' : d.id}`}
+            src={`${d.type === 'vektorji' ? '/vektorji' : '/odboj-svetlobe'}/index.html?doc=${d.id === 'optika-main' ? 'main' : d.id}`}
             onLoad={e => e.currentTarget.contentWindow?.postMessage({ type: 'theme', theme }, '*')}
-            style={{ display: active === d.id ? 'block' : 'none', flex: 1, width: '100%', border: 0, minHeight: 0 }} />
+            style={{ display: !home && active === d.id ? 'block' : 'none', flex: 1, width: '100%', border: 0, minHeight: 0 }} />
         ),
       )}
     </div>
