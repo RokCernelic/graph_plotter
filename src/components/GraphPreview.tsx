@@ -13,6 +13,7 @@ interface GraphPreviewProps {
   onAddPoints: (seriesId: string, pts: Array<{ x: number; y: number }>) => void;
   onMovePoint: (seriesId: string, pointId: string, x: number, y: number) => void;
   onDeletePoint: (seriesId: string, pointId: string) => void;
+  zoom: number;
   textMode: boolean;
   setTextMode: (v: boolean | ((m: boolean) => boolean)) => void;
 }
@@ -266,12 +267,11 @@ function DraggableLabel({ text, svgX, svgY, displayScale, isXLabel, weight = 600
   );
 }
 
-export default function GraphPreview({ config, onUpdateConfig, activeSeries, onAddPoints, onMovePoint, onDeletePoint, textMode, setTextMode }: GraphPreviewProps) {
+export default function GraphPreview({ config, onUpdateConfig, activeSeries, onAddPoints, onMovePoint, onDeletePoint, zoom, textMode, setTextMode }: GraphPreviewProps) {
   const svgString = useMemo(() => generateGraphSVG(config, false, true), [config]);
   const bounds = useMemo(() => getContentBounds(config), [config]);
   const printSvg = useMemo(() => generateGraphSVG(config, true), [config]);
 
-  const [zoom, setZoom] = useState(1);
   const [isDragging, setIsDragging] = useState(false);
   const [menu, setMenu] = useState<MenuState>(null);
   const [drawLine, setDrawLine] = useState<{ x1: number; y1: number; x2: number; y2: number; helper: boolean } | null>(null);
@@ -473,21 +473,6 @@ export default function GraphPreview({ config, onUpdateConfig, activeSeries, onA
           )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <button className="btn btn-secondary" style={{ padding: '3px 8px', fontSize: 11 }}
-            onClick={() => setZoom(z => Math.max(0.5, z - 0.25))}>−</button>
-          <span style={{ fontSize: 11, color: 'var(--muted)', minWidth: 36, textAlign: 'center' }}>
-            {Math.round(zoom * 100)}%
-          </span>
-          <button className="btn btn-secondary" style={{ padding: '3px 8px', fontSize: 11 }}
-            onClick={() => setZoom(z => Math.min(2, z + 0.25))}>+</button>
-          <button className="btn btn-secondary" style={{ padding: '3px 8px', fontSize: 11, marginLeft: 2 }}
-            onClick={() => setZoom(1)}>Ponastavi</button>
-          <button className="btn btn-secondary" style={{ padding: '3px 8px', fontSize: 11, marginLeft: 2 }}
-            disabled={totalPoints === 0}
-            title="Prilagodi osi narisanim točkam: skrči prazen prostor"
-            onClick={() => onUpdateConfig(optimizeAxes(config.series))}>Optimiziraj</button>
-        </div>
       </div>
 
       <div className="no-print" style={{ fontSize: 11, color: 'var(--muted)' }}>

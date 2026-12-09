@@ -1,0 +1,213 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+/* Skupna tema aplikacije (Grafi + Optika): barve, pisava, osnovni elementi in ribbon */
+html { color-scheme: dark; }
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--body);
+  background: var(--surface);
+  -webkit-font-smoothing: antialiased;
+}
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--forest); }
+:root {
+  --ink:       #e8ebf2;
+  --body:      #c9cfdb;
+  --muted:     #8f98ab;
+  --canvas:    #262b38;
+  --surface:   #1b1e28;
+  --hairline:  #3a4152;
+  --forest:    #2f7df6;
+  --forest-lt: #5593f8;
+  --forest-bg: #2a4a7f;
+  --wood:      #c4804a;
+  --danger:    #f87171;
+  --danger-lt: #4a2326;
+  --hover:     #2f3646;
+  --accent-ink:#8cb8ff;
+  --on-sel:    #ffffff;
+  --overlay:   rgba(38,43,56,.94);
+  --sel:       #2a3a5c;
+  --sel-border:#3d5a94;
+  --a-ink:     #5cc8ff;
+  --b-ink:     #f472b6;
+
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.35);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.35);
+
+  --font-sans: 'IBM Plex Sans', -apple-system, sans-serif;
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+}
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--hairline); border-radius: 3px; }
+
+/* Input base */
+input[type="text"],
+input[type="number"],
+select,
+textarea {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-sm);
+  padding: 7px 10px;
+  width: 100%;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  -webkit-appearance: none;
+}
+
+input[type="text"]:focus,
+input[type="number"]:focus,
+select:focus {
+  border-color: var(--forest);
+  box-shadow: 0 0 0 3px rgba(47, 125, 246, 0.25);
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  opacity: 0.5;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: var(--r-sm);
+  padding: 8px 14px;
+  cursor: pointer;
+  transition: all 0.15s;
+  border: none;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.btn-primary {
+  background: var(--forest);
+  color: #fff;
+}
+.btn-primary:hover { background: var(--forest-lt); }
+
+.btn-secondary {
+  background: var(--canvas);
+  color: var(--body);
+  border: 1px solid var(--hairline);
+}
+.btn-secondary:hover { background: var(--hover); border-color: var(--forest); }
+
+.btn-danger {
+  background: var(--danger-lt);
+  color: var(--danger);
+}
+.btn-danger:hover { background: #5a2a2d; }
+
+.btn-ghost {
+  background: transparent;
+  color: var(--muted);
+}
+.btn-ghost:hover { color: var(--danger); }
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Section label */
+.section-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+/* Divider */
+.divider {
+  border: none;
+  border-top: 1px solid var(--hairline);
+  margin: 16px 0;
+}
+
+/* Ribbon (SolidCraft style) */
+.ribbon { background: var(--surface); border-bottom: 1px solid var(--hairline); padding: 6px 10px 8px; flex-shrink: 0; }
+.ribbon-tabs { display: flex; gap: 2px; margin-bottom: 6px; }
+.ribbon-tab { font: inherit; font-size: 13px; padding: 3px 12px; border: 0; border-radius: 5px; background: transparent; color: var(--body); cursor: pointer; }
+.ribbon-tab:hover { background: var(--hover); }
+.ribbon-tab.on { background: var(--forest-bg); color: var(--accent-ink); font-weight: 500; }
+.ribbon-body { display: flex; gap: 0; align-items: stretch; background: var(--canvas); border: 1px solid var(--hairline); border-radius: 10px; padding: 6px 4px 4px; overflow-x: auto; }
+.ribbon-group { display: flex; flex-direction: column; align-items: center; padding: 0 8px; border-right: 1px solid var(--hairline); }
+.ribbon-group:last-child { border-right: 0; }
+.ribbon-items { display: flex; gap: 2px; flex: 1; align-items: stretch; }
+.ribbon-group-label { font-size: 11px; color: var(--muted); padding-top: 4px; white-space: nowrap; }
+.rbtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 58px; padding: 6px 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--body); cursor: pointer; font: inherit; }
+.rbtn .rbtn-icon { color: #5593f8; display: flex; }
+.rbtn .rbtn-label { font-size: 12px; line-height: 1.15; white-space: nowrap; }
+.rbtn:hover:not(:disabled) { background: var(--hover); border-color: var(--hairline); }
+.rbtn.on { background: var(--forest-bg); border-color: var(--forest); color: var(--on-sel); }
+.rbtn.accent .rbtn-icon { color: var(--accent-ink); }
+.rbtn:disabled { opacity: 0.35; cursor: not-allowed; }
+.appbar-tab { font: inherit; font-size: 13px; padding: 7px 16px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); cursor: pointer; height: 100%; }
+.appbar-tab:hover { color: var(--ink); }
+.appbar-tab.on { color: var(--ink); background: var(--hover); border-bottom-color: var(--forest); border-radius: 6px 6px 0 0; }
+
+
+/* Vlečni razdelilnik med platnom in stranskim poljem */
+.splitter { width: 6px; cursor: col-resize; flex-shrink: 0; border-radius: 3px; background: transparent; transition: background .12s; touch-action: none; }
+.splitter:hover, .splitter.drag { background: var(--forest); }
+
+/* Svetla tema */
+html[data-theme="light"] {
+  color-scheme: light;
+  --ink:       #1c2430;
+  --body:      #394456;
+  --muted:     #6b7588;
+  --canvas:    #ffffff;
+  --surface:   #e9edf3;
+  --hairline:  #d3dae5;
+  --forest:    #2f7df6;
+  --forest-lt: #1f6be0;
+  --forest-bg: #dbe9ff;
+  --danger:    #dc2626;
+  --danger-lt: #fee2e2;
+  --hover:     #eef2f8;
+  --accent-ink:#1d4ed8;
+  --on-sel:    #123a7a;
+  --overlay:   rgba(255,255,255,.94);
+  --sel:       #e6f0ff;
+  --sel-border:#b7d0f5;
+  --a-ink:     #0284c7;
+  --b-ink:     #db2777;
+  --shadow-sm: 0 1px 3px rgba(20,30,50,0.10);
+  --shadow-md: 0 4px 16px rgba(20,30,50,0.10);
+}
+html[data-theme="light"] .btn-danger:hover { background: #fecaca; }
+
+/* Ribbon: skupni dodatki (ikone, stikala, povleci-in-spusti elementi) */
+.ribbon-body[hidden] { display: none; }
+.rbtn .ri, .rbtn-icon svg { width: 26px; height: 26px; flex-shrink: 0; }
+.rbtn.tog { position: relative; }
+.rbtn.tog input { position: absolute; opacity: 0; pointer-events: none; width: 0; height: 0; }
+.rbtn.tog:has(input:checked) { background: var(--forest-bg); border-color: var(--forest); color: var(--on-sel); }
+.ribbon .palette { display: flex; flex-direction: row; gap: 2px; }
+.ribbon .tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 58px; max-width: 92px; padding: 6px 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--body); cursor: grab; font-size: 12px; line-height: 1.15; text-align: center; }
+.ribbon .tool:hover, .ribbon .tool:focus-visible { background: var(--hover); border-color: var(--hairline); outline: none; }
+.ribbon .tool svg { width: 36px; height: 30px; background: none; padding: 0; overflow: visible; }
+.ribbon .tool svg [stroke="#0f172a"], .ribbon .tool svg [stroke="#334155"] { stroke: var(--ink); }
+.ribbon .tool svg [fill="#0f172a"] { fill: var(--ink); }
+.ribbon .tool svg [stroke="#64748b"] { stroke: var(--muted); }
+.ribbon .tool svg [fill="#334155"] { fill: var(--muted); }
+.appbar-tab { height: auto; }
