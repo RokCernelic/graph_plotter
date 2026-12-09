@@ -57,7 +57,7 @@ input:focus,select:focus{outline:none;border-color:var(--forest);box-shadow:0 0 
     </section>
     <section>
       <details><summary class="muted" style="cursor:pointer;font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:11px">Navodila</summary>
-      <p class="hint">Vleci po platnu: nariše se vektor (pripne se na mrežo). Vleci vektor za premik, vleci krajišče za spremembo. Shift + klik izbere več vektorjev. »Glava–rep« in »Paralelogram« seštejeta izbrane vektorje in narišeta rezultanto R. Desni klik na vektor ga izbriše, desno vlečenje premika pogled, kolesce povečuje. Dvojni klik: preimenuj.</p></details>
+      <p class="hint">Shift + vleci po praznem = označi več vektorjev z okvirjem (nato jih skupaj premakneš z vlečenjem enega od njih). Vleci po platnu: nariše se vektor (pripne se na mrežo). Vleci vektor za premik, vleci krajišče za spremembo. Shift + klik izbere več vektorjev. »Glava–rep« in »Paralelogram« seštejeta izbrane vektorje in narišeta rezultanto R. Desni klik na vektor ga izbriše, desno vlečenje premika pogled, kolesce povečuje. Dvojni klik: preimenuj.</p></details>
     </section>
   </aside>
 </div>
@@ -223,6 +223,7 @@ function draw(){
     if(isSel){[[X1,Y1],[X2,Y2]].forEach(([x,y])=>{ctx.fillStyle='#fff';ctx.strokeStyle='#2563eb';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();ctx.stroke();});}
     ctx.globalAlpha=1;
   });
+  if(mq&&!pv){ctx.save();ctx.strokeStyle='#2563eb';ctx.fillStyle='rgba(37,99,235,.08)';ctx.lineWidth=1;ctx.setLineDash([5,4]);const x=Math.min(mq.x0,mq.x1),y=Math.min(mq.y0,mq.y1),w=Math.abs(mq.x1-mq.x0),hh=Math.abs(mq.y1-mq.y0);ctx.fillRect(x,y,w,hh);ctx.strokeRect(x+.5,y+.5,w,hh);ctx.restore();}
   if(cur){arrow(tx(cur.x1),ty(cur.y1),tx(cur.x2),ty(cur.y2),'#2563eb',2.5,true);}
   ctx.textAlign='left';
 }
@@ -247,7 +248,7 @@ function updateZoom(){$('zoomLbl').textContent=Math.round(view.z*100)+' %';}
 function setZoom(z,cx,cy){z=Math.max(.3,Math.min(4,z));cx=cx==null?W/2:cx;cy=cy==null?H/2:cy;const wx=fx(cx),wy=fy(cy);view.z=z;view.x=cx-wx*S();view.y=cy+wy*S();updateZoom();save();draw();}
 
 /* ---------- vnos z miško ---------- */
-let cur=null, drag=null, pan=null, ldrag=null;
+let cur=null, drag=null, pan=null, ldrag=null, mq=null;
 function pt(e){const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('pointerdown',e=>{
@@ -262,12 +263,16 @@ cv.addEventListener('pointerdown',e=>{
     else if(!sel.includes(h.v.id))sel=[h.v.id];
     drag={prev:ser(),v:h.v,part:h.part,sx:fx(p.x),sy:fy(p.y),orig:sel.map(id=>{const v=vecs.find(q=>q.id===id);return{v,x1:v.x1,y1:v.y1,x2:v.x2,y2:v.y2};}),moved:false};
     refreshPanel();draw();return;}
-  if(!e.shiftKey)sel=[];
+  if(e.shiftKey){mq={x0:p.x,y0:p.y,x1:p.x,y1:p.y,base:sel.slice()};draw();return;}
+  sel=[];
   cur={x1:snapv(fx(p.x)),y1:snapv(fy(p.y)),x2:snapv(fx(p.x)),y2:snapv(fy(p.y)),prev:ser()};refreshPanel();draw();
 });
 cv.addEventListener('pointermove',e=>{
   const p=pt(e);
   if(pan){const dx=p.x-pan.x,dy=p.y-pan.y;if(Math.abs(dx)+Math.abs(dy)>3)pan.moved=true;view.x=pan.vx+dx;view.y=pan.vy+dy;draw();return;}
+  if(mq){mq.x1=p.x;mq.y1=p.y;const a=Math.min(mq.x0,mq.x1),b=Math.max(mq.x0,mq.x1),c=Math.min(mq.y0,mq.y1),d=Math.max(mq.y0,mq.y1);
+    const inside=vecs.filter(v=>isShown(v)&&Math.max(tx(v.x1),tx(v.x2))>=a&&Math.min(tx(v.x1),tx(v.x2))<=b&&Math.max(ty(v.y1),ty(v.y2))>=c&&Math.min(ty(v.y1),ty(v.y2))<=d).map(v=>v.id);
+    sel=[...new Set(mq.base.concat(inside))];refreshPanel();draw();return;}
   if(ldrag){ldrag.moved=true;const o=ldrag.b.o;o.off=o.off||{};o.off[ldrag.b.key]={x:ldrag.ox+(p.x-ldrag.sx)/view.z,y:ldrag.oy+(p.y-ldrag.sy)/view.z};draw();return;}
   if(cur){cur.x2=snapv(fx(p.x));cur.y2=snapv(fy(p.y));draw();return;}
   if(drag){drag.moved=true;const wx=fx(p.x),wy=fy(p.y);
@@ -281,6 +286,7 @@ cv.addEventListener('pointermove',e=>{
 cv.addEventListener('pointerup',e=>{
   const p=pt(e);
   if(pan){if(!pan.moved&&e.button===2&&pan.hitv){showMenu(e.clientX,e.clientY,pan.hitv.v);}else save();pan=null;draw();return;}
+  if(mq){mq=null;refreshPanel();draw();return;}
   if(ldrag){if(ldrag.moved)record(ldrag.prev);ldrag=null;draw();return;}
   if(cur){const c=cur;cur=null;if(Math.hypot(c.x2-c.x1,c.y2-c.y1)>=.5){record(c.prev);const v=mk(c.x1,c.y1,c.x2,c.y2,{label:nextLabel()});vecs.push(v);sel=[v.id];}refreshPanel();draw();return;}
   if(drag){if(drag.moved){record(drag.prev);}drag=null;refreshPanel();draw();}
