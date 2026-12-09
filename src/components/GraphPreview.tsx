@@ -3,7 +3,7 @@
 import React, { useMemo, useState, useRef, useCallback, useEffect } from 'react';
 import { GraphConfig, TextNote } from '@/types';
 import { optimizeAxes } from '@/utils/graphCalculations';
-import { generateGraphSVG, composeSvg, getDefaultLabelPositions, getLabelPositions, getContentBounds, AXIS_LABEL_FS } from '@/utils/svgGenerator';
+import { generateGraphSVG, composeSvg, getMovableLabels, getDefaultLabelPositions, getLabelPositions, getContentBounds, AXIS_LABEL_FS } from '@/utils/svgGenerator';
 import { getPanel, panelCount } from '@/utils/panels';
 import { getPage, MM_TO_PX } from '@/utils/page';
 import { CM_TO_PX, getGraphDimensions, getScaleInfo, generateTicks } from '@/utils/graphCalculations';
@@ -344,6 +344,17 @@ function GraphCard({ config, onUpdateConfig, activeSeries: activeSeriesProp, onA
     document.addEventListener('mouseup', onMouseUp);
   }, [config.width_cm, config.height_cm, displayScale, onUpdateConfig]);
 
+  const movable = useMemo(() => getMovableLabels(config), [config]);
+  const startLabelDrag = (e: React.MouseEvent, key: string) => {
+    if (e.button !== 0 || e.shiftKey || e.altKey) return;
+    e.preventDefault(); e.stopPropagation();
+    const sx = e.clientX, sy = e.clientY, o0 = config.label_off?.[key] ?? { x: 0, y: 0 };
+    const move = (ev: MouseEvent) => onUpdateConfig({ label_off: { ...(config.label_off ?? {}), [key]: { x: Math.round(o0.x + (ev.clientX - sx) / displayScale), y: Math.round(o0.y + (ev.clientY - sy) / displayScale) } } });
+    const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+  };
+
   // ── Geometry helpers (SVG px <-> data) ───────────────────────────────────
   const geo = useMemo(() => {
     const dim = getGraphDimensions(config);
@@ -573,6 +584,15 @@ function GraphCard({ config, onUpdateConfig, activeSeries: activeSeriesProp, onA
               );
             })}
 
+            {movable.map(m => (
+              <div
+                key={m.key}
+                title="Povleci za premik številke/oznake (dvojni klik = povrni)"
+                onMouseDown={e => startLabelDrag(e, m.key)}
+                onDoubleClick={() => { const next = { ...(config.label_off ?? {}) }; delete next[m.key]; onUpdateConfig({ label_off: next }); }}
+                style={{ position: 'absolute', left: (m.x - bounds.x - 2) * displayScale, top: (m.y - bounds.y - 1) * displayScale, width: (m.w + 4) * displayScale, height: (m.h + 2) * displayScale, cursor: 'move', zIndex: 2 }}
+              />
+            ))}
             <DraggableLabel
               text={config.x_label}
               svgX={xLabelPos.x - bounds.x} svgY={xLabelPos.y - bounds.y}

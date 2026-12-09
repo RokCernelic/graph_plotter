@@ -42,6 +42,7 @@ export interface LinkedPanel {
   texts?: TextNote[];
   guides?: Guide[];
   hide_y_numbers?: boolean;
+  label_off?: Record<string, LabelPos>;
 }
 
 export interface GraphConfig {
@@ -72,6 +73,7 @@ export interface GraphConfig {
   linked?: LinkedPanel[]; // graphs below the main one (x axis synchronised)
   page_size?: PageSize;
   page_orient?: PageOrient;
+  label_off?: Record<string, LabelPos>; // user-dragged offsets of tick numbers and point names (key: tx:/ty:<value>, nx:/ny:<pointId>)
   page_hidden?: boolean; // sheet hidden: graphs shown and printed on their own
   pos_x?: number; // position of the graph block on the sheet, mm
   pos_y?: number;

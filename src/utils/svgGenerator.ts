@@ -199,6 +199,49 @@ function textWidth(text: string, fs: number, weight = 400): number {
   return measureCtx.measureText(text).width;
 }
 
+const lo = (config: GraphConfig, key: string) => config.label_off?.[key] ?? { x: 0, y: 0 };
+
+export interface MovableLabel { key: string; x: number; y: number; w: number; h: number; }
+
+// Boxes (SVG px, offsets included) of every number/name the user may drag around.
+export function getMovableLabels(config: GraphConfig): MovableLabel[] {
+  const dim = getGraphDimensions(config);
+  const scale = getScaleInfo(config, dim);
+  const xRange = config.x_max - config.x_min, yRange = config.y_max - config.y_min;
+  const xOriginPx = dim.marginLeft + ((0 - config.x_min) / xRange) * dim.plotWidth;
+  const yOriginPx = dim.marginTop + (config.y_max / yRange) * dim.plotHeight;
+  const xAxisY = Math.min(Math.max(yOriginPx, dim.marginTop), dim.marginTop + dim.plotHeight);
+  const yAxisX = Math.min(Math.max(xOriginPx, dim.marginLeft), dim.marginLeft + dim.plotWidth);
+  const shifts = nameShifts(config);
+  const out: MovableLabel[] = [];
+  const tw = (str: string, fs: number) => textWidth(str, fs, 400) + 1;
+  if (!hideXNumbers(config)) for (const t of generateTicks(config.x_min, config.x_max, 5, config.x_tick_step)) {
+    if (isTickHidden(config.hidden_x_ticks, t.value)) continue;
+    const k = `tx:${t.value}`, o = lo(config, k), w = tw(t.label, TICK_FS), px = dim.marginLeft + (t.value - config.x_min) * scale.xScale;
+    out.push({ key: k, x: px - w / 2 + o.x, y: xAxisY + 5 + o.y, w, h: TICK_FS + 2 });
+  }
+  if (!hideYNumbers(config)) for (const t of generateTicks(config.y_min, config.y_max, 5, config.y_tick_step)) {
+    if (isTickHidden(config.hidden_y_ticks, t.value)) continue;
+    const k = `ty:${t.value}`, o = lo(config, k), w = tw(t.label, TICK_FS), py = dim.marginTop + (config.y_max - t.value) * scale.yScale;
+    out.push({ key: k, x: yAxisX - 8 - w + o.x, y: py - TICK_FS / 2 - 1 + o.y, w, h: TICK_FS + 2 });
+  }
+  const seen = new Set<string>();
+  for (const sr of config.series) for (const p of sr.data_points) {
+    const c = dataToPixel(p, config, dim, scale);
+    if (p.x_name && !seen.has(`x:${c.px.toFixed(1)}:${p.x_name}`)) {
+      seen.add(`x:${c.px.toFixed(1)}:${p.x_name}`);
+      const n = p.x_name.replace(/[_{}]/g, ''), w = tw(n, NAME_FS), k = `nx:${p.id}`, o = lo(config, k);
+      out.push({ key: k, x: c.px - w / 2 + o.x, y: xAxisY + 5 + shifts.x(c.px, n.length) + o.y, w, h: NAME_FS + 2 });
+    }
+    if (p.y_name && !seen.has(`y:${c.py.toFixed(1)}:${p.y_name}`)) {
+      seen.add(`y:${c.py.toFixed(1)}:${p.y_name}`);
+      const n = p.y_name.replace(/[_{}]/g, ''), w = tw(n, NAME_FS), k = `ny:${p.id}`, o = lo(config, k);
+      out.push({ key: k, x: yAxisX - 8 - shifts.y(c.py) - w + o.x, y: c.py - NAME_FS / 2 - 1 + o.y, w, h: NAME_FS + 2 });
+    }
+  }
+  return out;
+}
+
 export interface ContentBounds { x: number; y: number; w: number; h: number; }
 
 const CROP_PAD = 2;
@@ -250,6 +293,8 @@ export function getContentBounds(config: GraphConfig): ContentBounds {
       if (p.y_name) add(yAxisX - 8 - shifts.y(py) - tw(p.y_name.replace(/[_{}]/g, ''), NAME_FS), py - NAME_FS / 2 - 3, yAxisX, py + NAME_FS / 2 + 3);
     }
   }
+
+  for (const m of getMovableLabels(config)) add(m.x, m.y, m.x + m.w, m.y + m.h);
 
   // axis labels (bold 12px; x is vertically centred, y sits on its baseline)
   add(xPos.x, xPos.y - AXIS_LABEL_FS * 0.6, xPos.x + tw(config.x_label, AXIS_LABEL_FS, 600), xPos.y + AXIS_LABEL_FS * 0.6);
@@ -342,7 +387,7 @@ export function generateGraphSVG(config: GraphConfig, forExport = false, skipLab
     const px = dim.marginLeft + (tick.value - config.x_min) * scale.xScale;
     lines.push(`<line x1="${px.toFixed(1)}" y1="${xAxisY.toFixed(1)}" x2="${px.toFixed(1)}" y2="${(xAxisY + 5).toFixed(1)}" stroke="#2c2c2c" stroke-width="1"/>`);
     if (!isTickHidden(config.hidden_x_ticks, tick.value))
-      lines.push(`<text x="${px.toFixed(1)}" y="${(xAxisY + 5 + TICK_FS).toFixed(1)}">${tick.label}</text>`);
+      lines.push(`<text x="${(px + lo(config, 'tx:' + tick.value).x).toFixed(1)}" y="${(xAxisY + 5 + TICK_FS + lo(config, 'tx:' + tick.value).y).toFixed(1)}">${tick.label}</text>`);
   }
   lines.push('</g>');
 
@@ -351,7 +396,7 @@ export function generateGraphSVG(config: GraphConfig, forExport = false, skipLab
     const py = dim.marginTop + (config.y_max - tick.value) * scale.yScale;
     lines.push(`<line x1="${(yAxisX - 5).toFixed(1)}" y1="${py.toFixed(1)}" x2="${yAxisX.toFixed(1)}" y2="${py.toFixed(1)}" stroke="#2c2c2c" stroke-width="1"/>`);
     if (!isTickHidden(config.hidden_y_ticks, tick.value))
-      lines.push(`<text x="${(yAxisX - 8).toFixed(1)}" y="${py.toFixed(1)}" dominant-baseline="central">${tick.label}</text>`);
+      lines.push(`<text x="${(yAxisX - 8 + lo(config, 'ty:' + tick.value).x).toFixed(1)}" y="${(py + lo(config, 'ty:' + tick.value).y).toFixed(1)}" dominant-baseline="central">${tick.label}</text>`);
   }
   lines.push('</g>');
 
@@ -414,11 +459,11 @@ export function generateGraphSVG(config: GraphConfig, forExport = false, skipLab
       const ky = `y:${c.py.toFixed(1)}:${p.y_name}`;
       if (p.x_name && !drawnNames.has(kx)) {
         drawnNames.add(kx);
-        lines.push(`<text x="${c.px.toFixed(1)}" y="${(xAxisY + 5 + NAME_FS + shifts.x(c.px, p.x_name.replace(/[_{}]/g, '').length)).toFixed(1)}" font-family="Inter, system-ui, sans-serif" font-size="${NAME_FS}" font-style="italic" fill="#2c2c2c" text-anchor="middle">${richText(p.x_name)}</text>`);
+        lines.push(`<text x="${(c.px + lo(config, 'nx:' + p.id).x).toFixed(1)}" y="${(xAxisY + 5 + NAME_FS + shifts.x(c.px, p.x_name.replace(/[_{}]/g, '').length) + lo(config, 'nx:' + p.id).y).toFixed(1)}" font-family="Inter, system-ui, sans-serif" font-size="${NAME_FS}" font-style="italic" fill="#2c2c2c" text-anchor="middle">${richText(p.x_name)}</text>`);
       }
       if (p.y_name && !drawnNames.has(ky)) {
         drawnNames.add(ky);
-        lines.push(`<text x="${(yAxisX - 8 - shifts.y(c.py)).toFixed(1)}" y="${c.py.toFixed(1)}" font-family="Inter, system-ui, sans-serif" font-size="${NAME_FS}" font-style="italic" fill="#2c2c2c" text-anchor="end" dominant-baseline="central">${richText(p.y_name)}</text>`);
+        lines.push(`<text x="${(yAxisX - 8 - shifts.y(c.py) + lo(config, 'ny:' + p.id).x).toFixed(1)}" y="${(c.py + lo(config, 'ny:' + p.id).y).toFixed(1)}" font-family="Inter, system-ui, sans-serif" font-size="${NAME_FS}" font-style="italic" fill="#2c2c2c" text-anchor="end" dominant-baseline="central">${richText(p.y_name)}</text>`);
       }
     }
   }

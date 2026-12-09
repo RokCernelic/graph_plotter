@@ -4,7 +4,7 @@ import { autoFitAxes, optimizeAxes } from '@/utils/graphCalculations';
 /** Keys that belong to one panel; every other key (x axis, width, grid, page …) is shared and lives on the main graph. */
 export const PANEL_KEYS = [
   'series', 'y_label', 'y_min', 'y_max', 'y_tick_step', 'hidden_y_ticks', 'height_cm',
-  'x_label_offset', 'y_label_offset', 'texts', 'guides', 'hide_y_numbers',
+  'x_label_offset', 'y_label_offset', 'texts', 'guides', 'hide_y_numbers', 'label_off',
 ] as const;
 
 export const panelCount = (c: GraphConfig) => 1 + (c.linked?.length ?? 0);

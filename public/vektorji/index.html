@@ -111,7 +111,7 @@ const num=n=>(Math.round(n*100)/100).toString().replace('.',',');
 const comp=v=>({x:(v.x2-v.x1)*scale.per,y:(v.y2-v.y1)*scale.per});
 const ang=v=>{let a=Math.atan2(v.y2-v.y1,v.x2-v.x1)*180/Math.PI;return a<0?a+360:a;};
 const mag=v=>len(v)*scale.per;
-function nextLabel(){const used=new Set(vecs.map(v=>v.label));for(const c of 'abcdefghijklmnopqrstuvwxyz'){if(!used.has(c))return c;}return 'v'+nid;}
+function nextLabel(){const used=new Set(vecs.map(v=>v.label));for(let i=1;i<100;i++){if(!used.has('F'+i))return 'F'+i;}return 'F'+nid;}
 function mk(x1,y1,x2,y2,extra){return Object.assign({id:nid++,x1,y1,x2,y2,color:COLORS[(vecs.filter(v=>!v.res&&!v.helper).length)%COLORS.length],label:'',dash:false},extra||{});}
 
 /* ---------- merilo: 1 cm na listu = X enot ---------- */
@@ -147,10 +147,31 @@ Sheet.attach({canvas:cv,rect:sheetRect,disabled:()=>!page.show,
 
 /* ---------- premakljive oznake: vsako besedilo/številko lahko povlečeš ---------- */
 let lbBoxes=[];
-function lab(o,key,text,px,py,align){
+/* oznaka vektorja: črka s polovično puščico nad njo + indeks (F₁), morebitni »= 10 N« je navadno besedilo */
+function vecLabel(text,x,y,align,draw){
+  const fs=parseFloat((/(\d+(?:\.\d+)?)px/.exec(ctx.font)||[0,15])[1]),i=text.indexOf(' = ');
+  const head=i<0?text:text.slice(0,i),tail=i<0?'':text.slice(i);
+  const m=/^(.+?)_?\{?(\d+)\}?$/.exec(head),base=m?m[1]:head,sub=m?m[2]:'';
+  const font0=ctx.font;
+  const wB=ctx.measureText(base).width;
+  ctx.font=font0.replace(/(\d+(?:\.\d+)?)px/,(fs*.7)+'px');const wS=sub?ctx.measureText(sub).width+1:0;
+  ctx.font=font0.replace(/^(italic |700 |600 )+/,'');const wT=tail?ctx.measureText(tail).width:0;ctx.font=font0;
+  const tot=wB+wS+wT,xs=align==='center'?x-tot/2:x;
+  if(draw){
+    ctx.textAlign='left';ctx.fillText(base,xs,y);
+    const ya=y-fs*.95;ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=1.2;ctx.setLineDash([]);
+    ctx.beginPath();ctx.moveTo(xs+1,ya);ctx.lineTo(xs+wB,ya);ctx.moveTo(xs+wB,ya);ctx.lineTo(xs+wB-3.5,ya-3);ctx.stroke();
+    if(sub){ctx.font=font0.replace(/(\d+(?:\.\d+)?)px/,(fs*.7)+'px');ctx.fillText(sub,xs+wB+1,y+fs*.22);ctx.font=font0;}
+    if(tail){ctx.font=font0.replace(/^(italic |700 |600 )+/,'');ctx.fillText(tail,xs+wB+wS,y);ctx.font=font0;}
+  }
+  return {w:tot,x0:xs};
+}
+function lab(o,key,text,px,py,align,vec){
   const f=(o.off&&o.off[key])||{x:0,y:0},x=px+f.x*view.z,y=py+f.y*view.z;
-  ctx.textAlign=align;ctx.fillText(text,x,y);
-  if(!opts.print){const w=ctx.measureText(text).width,x0=align==='center'?x-w/2:x;lbBoxes.push({o,key,x:x0-3,y:y-13,w:w+6,h:18});}
+  let w,x0;
+  if(vec){const r=vecLabel(text,x,y,align,true);w=r.w;x0=r.x0;}
+  else{ctx.textAlign=align;ctx.fillText(text,x,y);w=ctx.measureText(text).width;x0=align==='center'?x-w/2:x;}
+  if(!opts.print)lbBoxes.push({o,key,x:x0-3,y:y-20,w:w+6,h:26});
 }
 function labelAtPt(px,py){for(let i=lbBoxes.length-1;i>=0;i--){const b=lbBoxes[i];if(px>=b.x&&px<=b.x+b.w&&py>=b.y&&py<=b.y+b.h)return b;}return null;}
 
@@ -181,7 +202,7 @@ function draw(){
     ctx.fillStyle=v.color;ctx.beginPath();ctx.arc(X1,Y1,v.res?4.5:3.8,0,7);ctx.fill();
     const t=labelText(v);
     if(t){ctx.font=(v.res?'700 ':'italic 600 ')+'15px '+css('--font-sans');ctx.fillStyle=v.color;
-      const mx=(X1+X2)/2,my=(Y1+Y2)/2,a=Math.atan2(Y2-Y1,X2-X1),off=14;lab(v,'l',t,mx+Math.sin(a)*off,my-Math.cos(a)*off+5,'center');}
+      const mx=(X1+X2)/2,my=(Y1+Y2)/2,a=Math.atan2(Y2-Y1,X2-X1),off=14;lab(v,'l',t,mx+Math.sin(a)*off,my-Math.cos(a)*off+5,'center',true);}
     if(isSel){[[X1,Y1],[X2,Y2]].forEach(([x,y])=>{ctx.fillStyle='#fff';ctx.strokeStyle='#2563eb';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();ctx.stroke();});}
   });
   if(cur){arrow(tx(cur.x1),ty(cur.y1),tx(cur.x2),ty(cur.y2),'#2563eb',2.5,true);}
