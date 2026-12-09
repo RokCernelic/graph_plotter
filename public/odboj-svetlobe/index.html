@@ -294,9 +294,9 @@ input[type=text]:focus,input[type=number]:focus,select:focus,textarea:focus{outl
         <select id="lensKind"><option value="conv">Zbiralna (konveksna)</option><option value="div">Razpršilna (konkavna)</option></select>
         <label for="lensF" style="margin-top:8px">Goriščna razdalja f (cm)</label>
         <input type="number" id="lensF" min="1" max="40" step="0.5" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;color:#0f172a;background:#fff">
-        <label class="chk"><input type="checkbox" id="lensF1"> Pokaži F in F′</label>
-        <label class="chk"><input type="checkbox" id="lens2F"> Pokaži 2F in 2F′</label>
-        <div class="muted" style="font-size:12px">Gorišče F′ lahko premakneš z vlečenjem vijolične točke na osi. 1 cm = 1 kvadratek mreže.</div>
+        <label class="chk"><input type="checkbox" id="lensF1"> Pokaži gorišči F</label>
+        <label class="chk"><input type="checkbox" id="lens2F"> Pokaži 2F</label>
+        <div class="muted" style="font-size:12px">Gorišče lahko premakneš z vlečenjem vijolične točke na osi. 1 cm = 1 kvadratek mreže.</div>
       </div>
       <div class="row" id="objRow">
         <label>Značilni žarki</label>
@@ -753,14 +753,14 @@ function drawLens(o,pv){
   if(o.kind==='div'){head(top,{x:n.x,y:n.y});head(bot,{x:-n.x,y:-n.y});}
   else{head(top,{x:-n.x,y:-n.y});head(bot,{x:n.x,y:n.y});}
   /* gorišči */
-  const pts=[[1,'F′'],[-1,'F']];
+  const pts=[[1,'F'],[-1,'F']];
   const f=o.f;
   ctx.font='600 13px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
   for(const [k,nm] of pts){
     for(const m of [...(o.showF!==false||opts.showHid?[1]:[]),...(o.show2F?[2]:[])]){
       const sg=(o.kind==='div'?-k:k);
       const P={x:o.x+ax.x*f*m*sg,y:o.y+ax.y*f*m*sg};
-      ctx.beginPath();ctx.arc(P.x,P.y,m===1?4:3,0,TAU);ctx.fillStyle='#7c3aed';ctx.fill();
+      ctx.beginPath();ctx.arc(P.x,P.y,m===1?2.6:2,0,TAU);ctx.fillStyle='#7c3aed';ctx.fill();
       haloText((m===2?'2':'')+nm,P.x+n.x*14,P.y+n.y*14,'#6d28d9');
     }
   }
@@ -818,7 +818,7 @@ function drawImages(pv){
       ctx.strokeStyle='#475569';ctx.lineWidth=1.1;ctx.beginPath();
       ctx.moveTo(R.F.x+R.fx*q,R.F.y+R.fy*q);ctx.lineTo(R.F.x+R.fx*q+R.ux*q*sx,R.F.y+R.fy*q+R.uy*q*sx);ctx.lineTo(R.F.x+R.ux*q*sx,R.F.y+R.uy*q*sx);ctx.stroke();
       /* slika točke */
-      ctx.beginPath();ctx.arc(R.I.x,R.I.y,o.type==='person'?6:8,0,TAU);ctx.fillStyle='#fff';ctx.fill();
+      ctx.beginPath();ctx.arc(R.I.x,R.I.y,o.type==='person'?3.5:4.5,0,TAU);ctx.fillStyle='#fff';ctx.fill();
       ctx.setLineDash([3,2]);ctx.lineWidth=1.8;ctx.strokeStyle=col;ctx.stroke();ctx.setLineDash([]);
       ctx.font='600 14px system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';
       const lk='img:'+mid, custom=o.imgLbl&&o.imgLbl[mid];
@@ -1118,7 +1118,7 @@ function draw(){
   for(const o of objs){
     if(o.type!=='source'||srcHidden(o)) continue;
     if(o===sel&&!pv){ctx.beginPath();ctx.arc(o.x,o.y,19,0,TAU);ctx.fillStyle='rgba(37,99,235,.18)';ctx.fill();}
-    ctx.beginPath();ctx.arc(o.x,o.y,9,0,TAU);ctx.fillStyle='#facc15';ctx.fill();
+    ctx.beginPath();ctx.arc(o.x,o.y,5,0,TAU);ctx.fillStyle='#facc15';ctx.fill();
     ctx.lineWidth=2;ctx.strokeStyle='#a16207';ctx.stroke();
     const sl=labelText(o); if(sl){ctx.font='600 14px system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';dragLabel(sl,o.x+13,o.y-12,'#854d0e',o,'name',{x:o.x,y:o.y});}
   }
@@ -1141,7 +1141,7 @@ function draw(){
   for(const o of objs){
     if(o.type!=='person')continue;
     if((o===sel||(linkMode&&linkMode.from===o.id))&&!pv){ctx.beginPath();ctx.arc(o.x,o.y,15,0,TAU);ctx.fillStyle=linkMode&&linkMode.from===o.id?'rgba(220,38,38,.25)':'rgba(37,99,235,.18)';ctx.fill();}
-    ctx.beginPath();ctx.arc(o.x,o.y,6,0,TAU);ctx.fillStyle='#059669';ctx.fill();
+    ctx.beginPath();ctx.arc(o.x,o.y,3.5,0,TAU);ctx.fillStyle='#059669';ctx.fill();
     ctx.lineWidth=1.5;ctx.strokeStyle='#064e3b';ctx.stroke();
     ctx.font='600 14px system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';
     dragLabel(o.name,o.x+11,o.y-10,'#065f46',o,'name',{x:o.x,y:o.y});
@@ -1155,19 +1155,19 @@ function draw(){
         if(h.part==='rot'){
           ctx.beginPath();ctx.moveTo(h.ax,h.ay);ctx.lineTo(h.x,h.y);
           ctx.strokeStyle='rgba(37,99,235,.8)';ctx.lineWidth=1.5/Z;ctx.setLineDash([4/Z,4/Z]);ctx.stroke();ctx.setLineDash([]);
-          ctx.beginPath();ctx.arc(h.x,h.y,12/Z,0,TAU);ctx.fillStyle='#2563eb';ctx.fill();
+          ctx.beginPath();ctx.arc(h.x,h.y,7/Z,0,TAU);ctx.fillStyle='#2563eb';ctx.fill();
           ctx.lineWidth=2/Z;ctx.strokeStyle='#fff';ctx.stroke();
-          const r=5.5/Z, A1=4.4;
+          const r=3.2/Z, A1=4.4;
           ctx.beginPath();ctx.arc(h.x,h.y,r,-0.5,A1);ctx.lineWidth=1.9/Z;ctx.stroke();
           const ex=h.x+Math.cos(A1)*r, ey=h.y+Math.sin(A1)*r, tx=-Math.sin(A1), ty=Math.cos(A1), rx=Math.cos(A1), ry=Math.sin(A1);
-          ctx.beginPath();ctx.moveTo(ex+tx*5/Z,ey+ty*5/Z);ctx.lineTo(ex+rx*3.6/Z,ey+ry*3.6/Z);ctx.lineTo(ex-rx*3.6/Z,ey-ry*3.6/Z);ctx.closePath();
+          ctx.beginPath();ctx.moveTo(ex+tx*3/Z,ey+ty*3/Z);ctx.lineTo(ex+rx*2.2/Z,ey+ry*2.2/Z);ctx.lineTo(ex-rx*2.2/Z,ey-ry*2.2/Z);ctx.closePath();
           ctx.fillStyle='#fff';ctx.fill();
           continue;
         }
         const isSel=o===sel;
-        ctx.beginPath();ctx.arc(h.x,h.y,(h.part==="dir"?8:(isSel?7:5))/Z,0,TAU);
+        ctx.beginPath();ctx.arc(h.x,h.y,(h.part==="dir"?5:(isSel?4:3))/Z,0,TAU);
         ctx.fillStyle=h.part==='dir'?'rgba(250,204,21,.3)':'#fff';ctx.fill();
-        ctx.lineWidth=2/Z;ctx.strokeStyle=h.part==='m'?'#f59e0b':(h.part==='dir'?'#ca8a04':'#2563eb');ctx.stroke();
+        ctx.lineWidth=1.4/Z;ctx.strokeStyle=h.part==='m'?'#f59e0b':(h.part==='dir'?'#ca8a04':'#2563eb');ctx.stroke();
       }
     }
   }
@@ -1666,8 +1666,8 @@ function openCtxMenu(cx0,cy0){
   if(!li&&lb&&lb.owner.type==='objarrow')li={kind:lb.key==='img'?'img':'obj',o:lb.owner};
   const hit=li?null:segAt(p.x,p.y);
   if(li){
-    if(li.kind==='F')items.push({label:'Skrij F in F′',fn:()=>{li.o.showF=false;}});
-    if(li.kind==='2F')items.push({label:'Skrij 2F in 2F′',fn:()=>{li.o.show2F=false;li.o.hid2F=true;}});
+    if(li.kind==='F')items.push({label:'Skrij gorišči F',fn:()=>{li.o.showF=false;}});
+    if(li.kind==='2F')items.push({label:'Skrij 2F',fn:()=>{li.o.show2F=false;li.o.hid2F=true;}});
     if(li.kind==='obj')items.push({label:'Skrij predmet',fn:()=>{li.o.showObj=false;}});
     if(li.kind==='img')items.push({label:'Skrij sliko',fn:()=>{li.o.showImg=false;}});
   }
