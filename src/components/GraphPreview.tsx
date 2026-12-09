@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState, useRef, useCallback, useEffect } from 'react';
 import { GraphConfig, TextNote } from '@/types';
+import { optimizeAxes } from '@/utils/graphCalculations';
 import { generateGraphSVG, getDefaultLabelPositions, getLabelPositions, getContentBounds, AXIS_LABEL_FS } from '@/utils/svgGenerator';
 import { CM_TO_PX, getGraphDimensions, getScaleInfo, generateTicks } from '@/utils/graphCalculations';
 
@@ -482,6 +483,10 @@ export default function GraphPreview({ config, onUpdateConfig, activeSeries, onA
             onClick={() => setZoom(z => Math.min(2, z + 0.25))}>+</button>
           <button className="btn btn-secondary" style={{ padding: '3px 8px', fontSize: 11, marginLeft: 2 }}
             onClick={() => setZoom(1)}>Ponastavi</button>
+          <button className="btn btn-secondary" style={{ padding: '3px 8px', fontSize: 11, marginLeft: 2 }}
+            disabled={totalPoints === 0}
+            title="Prilagodi osi narisanim točkam: skrči prazen prostor"
+            onClick={() => onUpdateConfig(optimizeAxes(config.series))}>Optimiziraj</button>
         </div>
       </div>
 

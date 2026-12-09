@@ -147,3 +147,32 @@ export function autoFitAxes(seriesArray: Series[]): Partial<GraphConfig> {
     y_max: niceBound(yMax, yRange, 'ceil'),
   };
 }
+
+function niceStep(range: number): number {
+  const raw = range / 8;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const f = raw / mag;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag;
+}
+
+function tightAxis(min: number, max: number): [number, number] {
+  const range = max - min;
+  if (range <= 0) {
+    const m = Math.abs(max) || 1;
+    return [min >= 0 ? 0 : min - m, max + m];
+  }
+  // physics graphs usually start at 0: keep it unless the data sit far from it
+  const lo = min >= 0 && min <= max * 0.5 ? 0 : min;
+  const step = niceStep(max - lo);
+  const round = (n: number) => Math.round(n * 1e9) / 1e9;
+  return [round(Math.floor(lo / step) * step), round(Math.ceil(max / step) * step)];
+}
+
+/** Shrink both axes to the drawn data (and reset custom tick steps). */
+export function optimizeAxes(seriesArray: Series[]): Partial<GraphConfig> {
+  const pts = seriesArray.flatMap(s => s.data_points);
+  if (pts.length === 0) return {};
+  const [x_min, x_max] = tightAxis(Math.min(...pts.map(p => p.x)), Math.max(...pts.map(p => p.x)));
+  const [y_min, y_max] = tightAxis(Math.min(...pts.map(p => p.y)), Math.max(...pts.map(p => p.y)));
+  return { x_min, x_max, y_min, y_max, x_tick_step: undefined, y_tick_step: undefined };
+}
