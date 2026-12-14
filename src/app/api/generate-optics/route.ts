@@ -12,6 +12,7 @@ Pravila za leče:
 - Vse neznane količine izračunaj sam z enačbo tanke leče 1/f = 1/a + 1/b in povečavo m = b/a = velikost slike / velikost predmeta (a = razdalja predmeta, b = razdalja slike), tako da je narisana postavitev rešitev naloge. Pri navidezni sliki je b negativen (slika je na isti strani kot predmet).
 - Če naloga podaja sliko (njeno razdaljo in velikost) in sprašuje po predmetu ali goriščni razdalji, izračunaj iz podatkov in v object nastavi izračunano razdaljo in višino predmeta, v lens pa izračunani f.
 - Pri dveh lečah postavi drugo lečo na x = x prve + razdalja med lečama. Drugi predmet (object) podaj z lens = druga leča in from_image_of = id prvega predmeta: aplikacija ga postavi na mesto slike prve leče.
+- Oblika leče (form) in dejanska oblika (real_shape) le, če ju naloga omenja (npr. plankonveksna, planparalelna plošča).
 - Zbiralna leča: kind = "converging", razpršilna: "diverging". f podaj kot pozitivno število v cm.
 - Višina leče (height) naj bo vsaj 2,5-krat večja od največje višine predmeta ali slike, običajno 8–12 cm.
 - Dodaj tudi napis (text) s kratko rešitvijo (npr. "a = 4 cm, b = 6,7 cm, slika: 1,7 cm, realna, obrnjena"), postavljen pod risbo (y približno −(višina leče/2 + 1.5) cm). Predmetu daj ime "P", sliki image_name "S" (pri dveh lečah npr. "S₁", "S₂").
@@ -37,6 +38,8 @@ const TOOL: Anthropic.Tool = {
             x: { type: 'number', description: 'cm; leča, izvir, oseba, napis' },
             y: { type: 'number', description: 'cm; leča, izvir, oseba, napis' },
             kind: { type: 'string', enum: ['converging', 'diverging'], description: 'Samo leča' },
+            form: { type: 'string', enum: ['biconv', 'biconc', 'plane', 'planoconv', 'planoconc'], description: 'Leča: oblika (konveksna, konkavna, planparalelna plošča, plankonveksna, plankonkavna)' },
+            real_shape: { type: 'boolean', description: 'Leča: nariši dejansko obliko namesto simbola' },
             f: { type: 'number', description: 'Goriščna razdalja leče v cm (pozitivna)' },
             height: { type: 'number', description: 'Leča: višina v cm. Predmet: višina puščice v cm (negativna = navzdol)' },
             lens: { type: 'string', description: 'Predmet: id leče, skozi katero se preslika' },
