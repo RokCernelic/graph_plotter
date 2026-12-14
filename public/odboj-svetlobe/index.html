@@ -293,6 +293,7 @@ input[type=text]:focus,input[type=number]:focus,select:focus,textarea:focus{outl
         <label for="lensKind">Vrsta leče</label>
         <select id="lensKind"><option value="biconv">Konveksna (zbiralna)</option><option value="biconc">Konkavna (razpršilna)</option><option value="plane">Planparalelna (plošča)</option><option value="planoconv">Plankonveksna (zbiralna)</option><option value="planoconc">Plankonkavna (razpršilna)</option></select>
         <label class="chk"><input type="checkbox" id="lensReal"> Prikaži dejansko obliko</label>
+        <label class="chk"><input type="checkbox" id="lensAxis"> Prikaži optično os</label>
         <div id="lensCurved">
         <label for="lensF" style="margin-top:8px">Goriščna razdalja f (cm)</label>
         <input type="number" id="lensF" min="1" max="40" step="0.5" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;color:#0f172a;background:#fff">
@@ -801,7 +802,7 @@ function drawLens(o,pv){
   const G=lensGeo(o), {top,bot,n,ax}=G;
   /* optična os */
   ctx.setLineDash([10,4,2,4]);ctx.strokeStyle='#64748b';ctx.lineWidth=1;
-  ctx.beginPath();ctx.moveTo(o.x-ax.x*6000,o.y-ax.y*6000);ctx.lineTo(o.x+ax.x*6000,o.y+ax.y*6000);ctx.stroke();ctx.setLineDash([]);
+  if(o.showAxis!==false){ctx.beginPath();ctx.moveTo(o.x-ax.x*6000,o.y-ax.y*6000);ctx.lineTo(o.x+ax.x*6000,o.y+ax.y*6000);ctx.stroke();}ctx.setLineDash([]);
   /* leča: dejanska oblika ali simbol (plošča nima simbola s puščicami) */
   ctx.strokeStyle='#7c3aed';ctx.lineCap='round';ctx.lineJoin='round';
   if(o.real||G.plate){
@@ -1626,7 +1627,7 @@ function refreshUI(){
   $('linkRow').hidden=sel.type!=='link';
   if(sel.type==='link'){const A=ptOf(sel.from),B=ptOf(sel.to);$('linkInfo').innerHTML='Od <b>'+esc(A?A.name:'?')+'</b> do <b>'+esc(B?B.name:'?')+'</b>';}
   $('lensRow').hidden=sel.type!=='lens';
-  if(sel.type==='lens'){$('lensKind').value=formOf(sel);$('lensReal').checked=!!sel.real;$('lensCurved').hidden=sel.form==='plane';$('lensPlate').hidden=sel.form!=='plane';$('lensT').value=+((sel.t||PX_CM)/PX_CM).toFixed(1);$('lensF').value=(sel.f/PX_CM).toFixed(1);$('lens2F').checked=!!sel.show2F;$('lensF1').checked=sel.showF!==false;}
+  if(sel.type==='lens'){$('lensKind').value=formOf(sel);$('lensReal').checked=!!sel.real;$('lensAxis').checked=sel.showAxis!==false;$('lensCurved').hidden=sel.form==='plane';$('lensPlate').hidden=sel.form!=='plane';$('lensT').value=+((sel.t||PX_CM)/PX_CM).toFixed(1);$('lensF').value=(sel.f/PX_CM).toFixed(1);$('lens2F').checked=!!sel.show2F;$('lensF1').checked=sel.showF!==false;}
   $('objRow').hidden=sel.type!=='objarrow';
   if(sel.type==='objarrow'){const on=sel.rays||[1,2,3];document.querySelectorAll('#objRow [data-ray]').forEach(c=>c.checked=on.includes(+c.dataset.ray));$('objImg').checked=sel.showImg!==false;$('objShow').checked=sel.showObj!==false;$('objImgName').value=sel.imgName!=null?sel.imgName:((labelText(sel)||'')?labelText(sel)+'′':'S');}
   const hasLbl=isMir(sel)||sel.type==='glass'||sel.type==='source'||sel.type==='lens'||sel.type==='objarrow';
@@ -1728,17 +1729,25 @@ function lensItemAt(px,py){
   }
   return null;
 }
-function openLensMenu(L,cx,cy){
+/* optična os je skupna: velja za vse leče na risbi */
+const setAxis=on=>objs.forEach(o=>{if(o.type==='lens')o.showAxis=on;});
+function lensMenuItems(L){
   const tick=on=>on?'✓ ':'\u2003';
   const items=Object.entries(LENS_FORMS).map(([k,label])=>({label:tick(formOf(L)===k)+label,fn:()=>setForm(L,k)}));
   items.push({label:tick(L.real)+'Prikaži dejansko obliko',fn:()=>{L.real=!L.real;}});
-  showMenu(cx,cy,items);
+  items.push({label:tick(L.showAxis!==false)+'Prikaži optično os',fn:()=>{setAxis(L.showAxis===false);}});
+  return items;
 }
+const openLensMenu=(L,cx,cy)=>showMenu(cx,cy,lensMenuItems(L));
 function openCtxMenu(cx0,cy0){
   const r0=cv.getBoundingClientRect(), p=toWorld(cx0-r0.left,cy0-r0.top), items=[], lb=labelAt(p.x,p.y);
   let li=lensItemAt(p.x,p.y);
   if(!li&&lb&&lb.owner.type==='objarrow')li={kind:lb.key==='img'?'img':'obj',o:lb.owner};
-  const hit=li?null:segAt(p.x,p.y);
+  /* desni klik na lečo (ali njen napis): izbira tipa leče */
+  const hh=li?null:hitTest(p.x,p.y);
+  const L=li?null:(hh&&hh.obj.type==='lens')?hh.obj:(lb&&lb.owner.type==='lens')?lb.owner:null;
+  if(L){sel=L;items.push(...lensMenuItems(L));refreshUI();draw();}
+  const hit=li||L?null:segAt(p.x,p.y);
   if(li){
     if(li.kind==='F')items.push({label:'Skrij gorišči F',fn:()=>{li.o.showF=false;}});
     if(li.kind==='2F')items.push({label:'Skrij 2F',fn:()=>{li.o.show2F=false;li.o.hid2F=true;}});
@@ -1753,7 +1762,7 @@ function openCtxMenu(cx0,cy0){
       if(m&&en&&en.common&&en.common[+m[2]])en.traces.forEach((_,k)=>{H['r:'+k+':'+m[2]]=1;});
     }});
     if(hit.s.hid&&Object.keys(hit.s.hid).length)items.push({label:'Pokaži skrite odseke tega izvira',fn:()=>{hit.s.hid={};}});
-  }else if(anyHidden())items.push({label:'Pokaži vse skrito',fn:()=>{objs.forEach(o=>{if(o.type==='source'||o.type==='link'||o.type==='objarrow')o.hid={};if(o.type==='lens'){o.showF=true;if(o.hid2F){o.show2F=true;delete o.hid2F;}}if(o.type==='objarrow'){o.showObj=true;o.showImg=true;}});}});
+  }else if(!L&&anyHidden())items.push({label:'Pokaži vse skrito',fn:()=>{objs.forEach(o=>{if(o.type==='source'||o.type==='link'||o.type==='objarrow')o.hid={};if(o.type==='lens'){o.showF=true;if(o.hid2F){o.show2F=true;delete o.hid2F;}}if(o.type==='objarrow'){o.showObj=true;o.showImg=true;}});}});
   if(items.length)showMenu(cx0,cy0,items);else hideMenu();
 }
 document.addEventListener('pointerdown',e=>{if(!ctxMenu.contains(e.target)&&e.target!==cv)hideMenu();});
@@ -1865,6 +1874,7 @@ $('lblAuto').addEventListener('click',()=>{if(sel){delete sel.label;$('lblVal').
 $('linkSwap').addEventListener('click',()=>{if(sel&&sel.type==='link'){const t=sel.from;sel.from=sel.to;sel.to=t;sel.hid={};refreshUI();draw();}});
 $('lensKind').addEventListener('change',e=>{if(sel&&sel.type==='lens'){const pr=ser();setForm(sel,e.target.value);record(pr);refreshUI();draw();}});
 $('lensReal').addEventListener('change',e=>{if(sel&&sel.type==='lens'){const pr=ser();sel.real=e.target.checked;record(pr);draw();}});
+$('lensAxis').addEventListener('change',e=>{if(sel&&sel.type==='lens'){const pr=ser();setAxis(e.target.checked);record(pr);draw();}});
 $('lensT').addEventListener('input',e=>{if(sel&&sel.type==='lens'){const v=parseFloat(String(e.target.value).replace(',','.'));if(v>0){sel.t=Math.min(v,10)*PX_CM;draw();}}});
 $('lensF').addEventListener('input',e=>{if(sel&&sel.type==='lens'){const v=parseFloat(String(e.target.value).replace(',','.'));if(v>0){sel.f=v*PX_CM;draw();}}});
 $('lens2F').addEventListener('change',e=>{if(sel&&sel.type==='lens'){sel.show2F=e.target.checked;draw();}});
